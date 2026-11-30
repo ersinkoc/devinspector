@@ -19,6 +19,8 @@ export class MainPanel {
   private dragOffset = { x: 0, y: 0 };
   private isResizing = false;
   private badgeUpdateInterval: number | null = null;
+  private readonly boundMouseMove = (event: MouseEvent) => this.handleMouseMove(event);
+  private readonly boundMouseUp = () => this.handleMouseUp();
 
   constructor(inspector: DevInspector) {
     this.inspector = inspector;
@@ -86,8 +88,8 @@ export class MainPanel {
 
     // Header dragging
     this.headerElement.addEventListener('mousedown', this.handleHeaderMouseDown.bind(this));
-    document.addEventListener('mousemove', this.handleMouseMove.bind(this));
-    document.addEventListener('mouseup', this.handleMouseUp.bind(this));
+    document.addEventListener('mousemove', this.boundMouseMove);
+    document.addEventListener('mouseup', this.boundMouseUp);
 
     // Resizing
     const resizer = this.element.querySelector('.devinspector-resizer') as HTMLElement;
@@ -215,10 +217,13 @@ export class MainPanel {
     const tab = document.createElement('button');
     tab.className = 'devinspector-tab';
     tab.dataset.tabId = config.id;
-    tab.innerHTML = `
-      ${config.label}
-      ${config.badge ? '<span class="devinspector-tab-badge">0</span>' : ''}
-    `;
+    tab.textContent = config.label;
+    if (config.badge) {
+      const badge = document.createElement('span');
+      badge.className = 'devinspector-tab-badge';
+      badge.textContent = '0';
+      tab.appendChild(badge);
+    }
     
     this.tabsElement.appendChild(tab);
     
@@ -244,13 +249,13 @@ export class MainPanel {
     this.tabs.delete(tabId);
     
     // Remove tab element
-    const tab = this.tabsElement.querySelector(`[data-tab-id="${tabId}"]`);
+    const tab = Array.from(this.tabsElement.querySelectorAll<HTMLElement>('.devinspector-tab')).find(el => el.dataset.tabId === tabId);
     if (tab) {
       tab.remove();
     }
     
     // Remove panel element
-    const panel = this.bodyElement.querySelector(`[data-panel-id="${tabId}"]`);
+    const panel = Array.from(this.bodyElement.querySelectorAll<HTMLElement>('.devinspector-panel')).find(el => el.dataset.panelId === tabId);
     if (panel) {
       panel.remove();
     }
@@ -288,7 +293,7 @@ export class MainPanel {
     this.tabs.forEach((config, tabId) => {
       if (config.badge) {
         const count = config.badge();
-        const tab = this.tabsElement.querySelector(`[data-tab-id="${tabId}"]`);
+        const tab = Array.from(this.tabsElement.querySelectorAll<HTMLElement>('.devinspector-tab')).find(el => el.dataset.tabId === tabId);
         const badge = tab?.querySelector('.devinspector-tab-badge');
         
         if (badge) {
@@ -321,6 +326,8 @@ export class MainPanel {
       clearInterval(this.badgeUpdateInterval);
       this.badgeUpdateInterval = null;
     }
+    document.removeEventListener('mousemove', this.boundMouseMove);
+    document.removeEventListener('mouseup', this.boundMouseUp);
 
     if (this.element.parentNode) {
       this.element.parentNode.removeChild(this.element);

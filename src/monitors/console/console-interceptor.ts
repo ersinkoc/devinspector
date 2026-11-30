@@ -29,6 +29,8 @@ export class ConsoleInterceptor {
   private counters: Map<string, number> = new Map();
   private timers: Map<string, number> = new Map();
   private captureStackTraces: boolean;
+  private wrappers: Map<ConsoleLevel, (...args: any[]) => void> = new Map();
+  private handling = false;
 
   constructor(handlers: ConsoleEventHandler = {}, captureStackTraces: boolean = true) {
     this.handlers = handlers;
@@ -43,7 +45,9 @@ export class ConsoleInterceptor {
       'assert', 'dir', 'dirxml', 'profile', 'profileEnd'
     ];
 
+    if (this.originalMethods.size > 0) return;
     methods.forEach(method => {
+      if (typeof (console as any)[method] !== 'function') return;
       this.originalMethods.set(method, (console as any)[method]);
       this.interceptMethod(method);
     });
@@ -51,9 +55,13 @@ export class ConsoleInterceptor {
 
   uninstall(): void {
     this.originalMethods.forEach((original, method) => {
-      (console as any)[method] = original;
+      // Leave methods alone that someone else has wrapped since; ours pass through once uninstalled.
+      if ((console as any)[method] === this.wrappers.get(method)) {
+        (console as any)[method] = original;
+      }
     });
     this.originalMethods.clear();
+    this.wrappers.clear();
     this.counters.clear();
     this.timers.clear();
     this.groupLevel = 0;
@@ -64,70 +72,87 @@ export class ConsoleInterceptor {
     const self = this;
     const original = this.originalMethods.get(method)!;
 
-    (console as any)[method] = function(...args: any[]) {
+    const wrapper = function(...args: any[]) {
       // Call original method first
-      original.apply(console, args);
+      const result = original.apply(console, args);
 
-      // Handle special methods
-      switch (method) {
-        case 'clear':
-          self.handlers.onClear?.();
-          return;
-        
-        case 'group':
-        case 'groupCollapsed':
-          self.groupLevel++;
-          break;
-        
-        case 'groupEnd':
-          self.groupLevel = Math.max(0, self.groupLevel - 1);
-          break;
-        
-        case 'count':
-          self.handleCount(args[0]);
-          return;
-        
-        case 'countReset':
-          self.counters.delete(args[0] || 'default');
-          return;
-        
-        case 'time':
-          self.timers.set(args[0] || 'default', performance.now());
-          return;
-        
-        case 'timeEnd':
-          self.handleTimeEnd(args[0], 'timeEnd');
-          return;
-        
-        case 'timeLog':
-          self.handleTimeEnd(args[0], 'timeLog');
-          break;
-        
-        case 'assert':
-          if (args[0]) return; // Don't log if assertion passes
-          args = args.slice(1); // Remove condition
-          break;
+      // Uninstalled (but still wrapped by someone else), or logging from inside one
+      // of our own handlers: pass through without capturing, which also prevents
+      // infinite recursion when a 'console:log' listener logs.
+      if (self.handling || !self.wrappers.has(method)) return result;
+      self.handling = true;
+      try {
+        self.capture(method, args);
+      } finally {
+        self.handling = false;
       }
-
-      // Create log entry
-      const entry: ConsoleEntry = {
-        id: generateId(),
-        level: method,
-        args: args,
-        formattedArgs: self.formatArgs(args),
-        timestamp: Date.now(),
-        groupLevel: self.groupLevel
-      };
-
-      // Capture stack trace if enabled
-      if (self.captureStackTraces && (method === 'error' || method === 'warn' || method === 'trace')) {
-        const stack = getStackTrace();
-        entry.stack = stack.slice(1); // Remove this interceptor from stack
-        entry.source = self.extractSourceFromStack(stack[1]);
-      }
-
-      self.handlers.onLog?.(entry);
+      return result;
     };
+    this.wrappers.set(method, wrapper);
+    (console as any)[method] = wrapper;
+  }
+
+  private capture(method: ConsoleLevel, args: any[]): void {
+    // Handle special methods
+    switch (method) {
+      case 'clear':
+        this.handlers.onClear?.();
+        return;
+      
+      case 'group':
+      case 'groupCollapsed':
+        this.groupLevel++;
+        break;
+      
+      case 'groupEnd':
+        this.groupLevel = Math.max(0, this.groupLevel - 1);
+        break;
+      
+      case 'count':
+        this.handleCount(args[0]);
+        return;
+      
+      case 'countReset':
+        this.counters.delete(args[0] || 'default');
+        return;
+      
+      case 'time':
+        this.timers.set(args[0] || 'default', performance.now());
+        return;
+      
+      case 'timeEnd':
+        this.handleTimeEnd(args[0], 'timeEnd');
+        return;
+      
+      case 'timeLog':
+        this.handleTimeEnd(args[0], 'timeLog');
+        break;
+      
+      case 'assert':
+        if (args[0]) return; // Don't log if assertion passes
+        args = args.slice(1); // Remove condition
+        break;
+    }
+
+    // Create log entry
+    const entry: ConsoleEntry = {
+      id: generateId(),
+      level: method,
+      args: args,
+      formattedArgs: this.formatArgs(args),
+      timestamp: Date.now(),
+      groupLevel: this.groupLevel
+    };
+
+    // Capture stack trace if enabled
+    if (this.captureStackTraces && (method === 'error' || method === 'warn' || method === 'trace')) {
+      // Drop the getStackTrace, capture and console wrapper frames so the first frame is the caller.
+      const stack = getStackTrace().slice(3);
+      entry.stack = stack;
+      entry.source = this.extractSourceFromStack(stack[0]);
+    }
+
+    this.handlers.onLog?.(entry);
   }
 
   private handleCount(label?: string): void {

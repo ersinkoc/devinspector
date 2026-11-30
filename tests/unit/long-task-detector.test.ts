@@ -23,33 +23,25 @@ describe('LongTaskDetector', () => {
       expect(true).toBe(true);
     });
 
-    it('should stop properly when using fallback detection', (done) => {
+    it('should stop properly when using fallback detection', async () => {
       // Force fallback by not having PerformanceObserver support
-      const originalPerformanceObserver = (global as any).PerformanceObserver;
-      (global as any).PerformanceObserver = undefined;
+      vi.stubGlobal('PerformanceObserver', undefined);
+      try {
+        detector = new LongTaskDetector((task) => {
+          capturedTasks.push(task);
+        }, 50);
 
-      detector = new LongTaskDetector((task) => {
-        capturedTasks.push(task);
-      }, 50);
-
-      detector.start();
-
-      // Wait a bit then stop
-      setTimeout(() => {
+        detector.start();
+        await new Promise(resolve => setTimeout(resolve, 50));
         detector.stop();
-
         const taskCountAtStop = capturedTasks.length;
 
-        // Wait more and verify no more tasks are captured
-        setTimeout(() => {
-          // Bug fix: stopping should prevent further task detection
-          expect(capturedTasks.length).toBe(taskCountAtStop);
-
-          // Restore
-          (global as any).PerformanceObserver = originalPerformanceObserver;
-          done();
-        }, 100);
-      }, 50);
+        // Stopping must prevent further task detection
+        await new Promise(resolve => setTimeout(resolve, 100));
+        expect(capturedTasks.length).toBe(taskCountAtStop);
+      } finally {
+        vi.unstubAllGlobals();
+      }
     });
   });
 

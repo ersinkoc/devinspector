@@ -1,29 +1,33 @@
 /**
- * DevInspector - Professional Developer Debugging Tool
- * @version 1.1.0
- * @description Zero-dependency framework-agnostic debugging tool with beautiful modern UI
+ * DevInspector - developer debugging panel for web applications.
  */
 
-// Enhanced UI version (new default)
+// Default inspector
 export { EnhancedDevInspector as DevInspector } from './enhanced-simple';
 export { EnhancedDevInspector } from './enhanced-simple';
+export type {
+  DevInspectorEvents,
+  InspectorConsoleEntry,
+  InspectorErrorEntry,
+  InspectorExport,
+  InspectorMetricEntry,
+  InspectorNetworkEntry,
+} from './enhanced-simple';
+export type { DevInspectorConfig, InspectorPosition, InspectorTheme, PerformanceIssue } from './core/config';
+export { VERSION } from './version';
 
-// Original version (legacy support)
-export { DevInspector as OriginalDevInspector } from './core/inspector';
-export type { DevInspectorConfig } from './core/inspector';
+// Building blocks
 export { EventEmitter } from './core/event-emitter';
 export type { Plugin, PluginContext } from './core/plugin-system';
 export { BasePlugin } from './core/plugin-system';
 export { CircularStorage, IndexedStorage } from './core/storage';
 
-// Simple version
+// Legacy inspectors (deprecated)
+export { DevInspector as OriginalDevInspector } from './core/inspector';
 export { SimpleDevInspector } from './simple-inspector';
-
-// Export types
 export type { NetworkRequest, NetworkResponse, NetworkError } from './monitors/network/fetch-interceptor';
 export type { ConsoleEntry, ConsoleLevel } from './monitors/console/console-interceptor';
 export type { WebSocketConnection, WebSocketMessage } from './monitors/network/websocket-monitor';
 
-// Default export for convenience (enhanced version)
 import { EnhancedDevInspector } from './enhanced-simple';
 export default EnhancedDevInspector;

@@ -1,25 +1,37 @@
-// Simplified DevInspector for production demo
+import { defaultEnabled, hasDom } from './core/env';
+
+// Static demo panel (no monitoring). Kept for backwards compatibility.
 export interface SimpleConfig {
   enabled?: boolean;
   position?: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
   theme?: 'dark' | 'light';
 }
 
+/**
+ * @deprecated A static demo panel that does not monitor anything. Use the
+ * default export (`DevInspector`) instead.
+ */
 export class SimpleDevInspector {
   private config: SimpleConfig;
   private widget: HTMLElement | null = null;
   private panel: HTMLElement | null = null;
   private isVisible = false;
+  private readonly onKeydown = (e: KeyboardEvent) => {
+    if (e.ctrlKey && e.shiftKey && (e.key === 'D' || e.key === 'd')) {
+      e.preventDefault();
+      this.toggle();
+    }
+  };
 
   constructor(config: SimpleConfig = {}) {
     this.config = {
-      enabled: true,
+      enabled: defaultEnabled(),
       position: 'bottom-right',
       theme: 'dark',
       ...config
     };
 
-    if (this.config.enabled) {
+    if (this.config.enabled && hasDom()) {
       this.init();
     }
   }
@@ -84,7 +96,7 @@ export class SimpleDevInspector {
     this.panel.innerHTML = `
       <div style="padding: 10px; background: ${this.config.theme === 'dark' ? '#2d2d30' : '#f5f5f5'}; border-bottom: 1px solid ${borderColor}; display: flex; justify-content: space-between; align-items: center;">
         <span style="font-weight: bold;">DevInspector v1.0.0</span>
-        <button onclick="this.closest('.devinspector-panel').style.display='none'" style="background: #f44336; border: none; color: white; width: 20px; height: 20px; border-radius: 3px; cursor: pointer;">×</button>
+        <button type="button" class="devinspector-close" style="background: #f44336; border: none; color: white; width: 20px; height: 20px; border-radius: 3px; cursor: pointer;">×</button>
       </div>
       <div style="display: flex; background: ${this.config.theme === 'dark' ? '#2d2d30' : '#f5f5f5'}; border-bottom: 1px solid ${borderColor};">
         <button style="padding: 8px 16px; background: #007acc; border: none; color: white; cursor: pointer;">Network</button>
@@ -120,6 +132,8 @@ export class SimpleDevInspector {
     `;
 
     this.panel.className = 'devinspector-panel';
+    // No inline handlers, so the panel works under a Content Security Policy.
+    this.panel.querySelector('.devinspector-close')?.addEventListener('click', () => this.hide());
     document.body.appendChild(this.panel);
   }
 
@@ -129,12 +143,7 @@ export class SimpleDevInspector {
     }
 
     // Keyboard shortcuts
-    document.addEventListener('keydown', (e) => {
-      if (e.ctrlKey && e.shiftKey && e.key === 'D') {
-        e.preventDefault();
-        this.toggle();
-      }
-    });
+    document.addEventListener('keydown', this.onKeydown);
   }
 
   show(): void {
@@ -152,10 +161,12 @@ export class SimpleDevInspector {
   }
 
   toggle(): void {
-    this.isVisible ? this.hide() : this.show();
+    if (this.isVisible) this.hide();
+    else this.show();
   }
 
   destroy(): void {
+    if (hasDom()) document.removeEventListener('keydown', this.onKeydown);
     if (this.widget && this.widget.parentNode) {
       this.widget.parentNode.removeChild(this.widget);
     }

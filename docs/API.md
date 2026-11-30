@@ -1,5 +1,10 @@
 # DevInspector API Documentation
 
+> **Note:** this document describes the deprecated `OriginalDevInspector` (exported for
+> backwards compatibility), including its event and storage APIs. The default export,
+> `DevInspector`, is documented in the [README](../README.md). The utility functions
+> listed under "Utilities" are internal and not exported from the package.
+
 ## Table of Contents
 - [Installation](#installation)
 - [Core API](#core-api)

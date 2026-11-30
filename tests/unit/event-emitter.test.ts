@@ -13,7 +13,7 @@ describe('EventEmitter', () => {
 
   describe('on', () => {
     it('should add event listener', () => {
-      const listener = jest.fn();
+      const listener = vi.fn();
       emitter.on('test', listener);
       
       emitter.emit('test', 'hello');
@@ -21,7 +21,7 @@ describe('EventEmitter', () => {
     });
 
     it('should return unsubscribe function', () => {
-      const listener = jest.fn();
+      const listener = vi.fn();
       const unsubscribe = emitter.on('test', listener);
       
       emitter.emit('test', 'hello');
@@ -33,8 +33,8 @@ describe('EventEmitter', () => {
     });
 
     it('should support multiple listeners', () => {
-      const listener1 = jest.fn();
-      const listener2 = jest.fn();
+      const listener1 = vi.fn();
+      const listener2 = vi.fn();
       
       emitter.on('test', listener1);
       emitter.on('test', listener2);
@@ -48,7 +48,7 @@ describe('EventEmitter', () => {
 
   describe('once', () => {
     it('should call listener only once', () => {
-      const listener = jest.fn();
+      const listener = vi.fn();
       emitter.once('test', listener);
       
       emitter.emit('test', 'first');
@@ -70,7 +70,7 @@ describe('EventEmitter', () => {
     });
 
     it('should catch listener errors', () => {
-      const consoleError = jest.spyOn(console, 'error').mockImplementation();
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
       
       emitter.on('test', () => {
         throw new Error('Listener error');
@@ -85,8 +85,8 @@ describe('EventEmitter', () => {
 
   describe('off', () => {
     it('should remove specific listener', () => {
-      const listener1 = jest.fn();
-      const listener2 = jest.fn();
+      const listener1 = vi.fn();
+      const listener2 = vi.fn();
       
       emitter.on('test', listener1);
       emitter.on('test', listener2);
@@ -99,8 +99,8 @@ describe('EventEmitter', () => {
     });
 
     it('should remove all listeners if no specific listener provided', () => {
-      const listener1 = jest.fn();
-      const listener2 = jest.fn();
+      const listener1 = vi.fn();
+      const listener2 = vi.fn();
       
       emitter.on('test', listener1);
       emitter.on('test', listener2);
@@ -115,7 +115,7 @@ describe('EventEmitter', () => {
 
   describe('removeAllListeners', () => {
     it('should remove all listeners for specific event', () => {
-      const listener = jest.fn();
+      const listener = vi.fn();
       emitter.on('test', listener);
       
       emitter.removeAllListeners('test');
@@ -125,8 +125,8 @@ describe('EventEmitter', () => {
     });
 
     it('should remove all listeners for all events', () => {
-      const listener1 = jest.fn();
-      const listener2 = jest.fn();
+      const listener1 = vi.fn();
+      const listener2 = vi.fn();
       
       emitter.on('test', listener1);
       emitter.on('data', listener2);
@@ -167,7 +167,7 @@ describe('EventEmitter', () => {
 
   describe('maxListeners', () => {
     it('should warn when exceeding max listeners', () => {
-      const consoleWarn = jest.spyOn(console, 'warn').mockImplementation();
+      const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
       const emitterWithLimit = new EventEmitter({ maxListeners: 2 });
 
       emitterWithLimit.on('test', () => {});

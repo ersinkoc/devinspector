@@ -22,6 +22,7 @@ export class XHRInterceptor {
   private originalSend: typeof XMLHttpRequest.prototype.send;
   private originalSetRequestHeader: typeof XMLHttpRequest.prototype.setRequestHeader;
   private handlers: XHREventHandler;
+  private installed: { open: unknown; send: unknown; setRequestHeader: unknown } | null = null;
 
   constructor(handlers: XHREventHandler = {}) {
     this.handlers = handlers;
@@ -31,6 +32,7 @@ export class XHRInterceptor {
   }
 
   install(): void {
+    if (this.installed || typeof XMLHttpRequest === 'undefined') return;
     // eslint-disable-next-line @typescript-eslint/no-this-alias
     const self = this;
 
@@ -165,12 +167,22 @@ export class XHRInterceptor {
 
       return self.originalSend.apply(this, [body] as any);
     };
+
+    this.installed = {
+      open: XMLHttpRequest.prototype.open,
+      send: XMLHttpRequest.prototype.send,
+      setRequestHeader: XMLHttpRequest.prototype.setRequestHeader
+    };
   }
 
   uninstall(): void {
-    XMLHttpRequest.prototype.open = this.originalOpen;
-    XMLHttpRequest.prototype.send = this.originalSend;
-    XMLHttpRequest.prototype.setRequestHeader = this.originalSetRequestHeader;
+    if (!this.installed) return;
+    const proto = XMLHttpRequest.prototype;
+    // Only restore methods that nobody has wrapped since we installed ours.
+    if (proto.open === this.installed.open) proto.open = this.originalOpen;
+    if (proto.send === this.installed.send) proto.send = this.originalSend;
+    if (proto.setRequestHeader === this.installed.setRequestHeader) proto.setRequestHeader = this.originalSetRequestHeader;
+    this.installed = null;
   }
 
   private sanitizeBody(body: any): any {

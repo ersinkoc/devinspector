@@ -42,6 +42,7 @@ export class WebSocketMonitor {
   private originalWebSocket: typeof WebSocket;
   private handlers: WebSocketEventHandler;
   private connections: Map<string, WebSocketConnection> = new Map();
+  private installed: typeof WebSocket | null = null;
 
   constructor(handlers: WebSocketEventHandler = {}) {
     this.originalWebSocket = window.WebSocket;
@@ -52,8 +53,9 @@ export class WebSocketMonitor {
     // eslint-disable-next-line @typescript-eslint/no-this-alias
     const self = this;
     const OriginalWebSocket = this.originalWebSocket;
+    if (typeof OriginalWebSocket !== 'function' || this.installed) return;
 
-    window.WebSocket = function(
+    const MonitoredWebSocket = function(
       url: string | URL,
       protocols?: string | string[]
     ): WebSocket {
@@ -164,19 +166,20 @@ export class WebSocketMonitor {
       return ws;
     } as any;
 
-    // Copy static properties
-    Object.setPrototypeOf(window.WebSocket, OriginalWebSocket);
-    Object.setPrototypeOf(window.WebSocket.prototype, OriginalWebSocket.prototype);
-    
-    // Copy constants
-    (window.WebSocket as any).CONNECTING = OriginalWebSocket.CONNECTING;
-    (window.WebSocket as any).OPEN = OriginalWebSocket.OPEN;
-    (window.WebSocket as any).CLOSING = OriginalWebSocket.CLOSING;
-    (window.WebSocket as any).CLOSED = OriginalWebSocket.CLOSED;
+    // Inherit statics (CONNECTING, OPEN, ...) and share the prototype so that
+    // `ws instanceof WebSocket` keeps working. The constants are read-only on the
+    // native constructor, so they must not be assigned (that throws in strict mode).
+    Object.setPrototypeOf(MonitoredWebSocket, OriginalWebSocket);
+    MonitoredWebSocket.prototype = OriginalWebSocket.prototype;
+    this.installed = MonitoredWebSocket;
+    window.WebSocket = MonitoredWebSocket;
   }
 
   uninstall(): void {
-    window.WebSocket = this.originalWebSocket;
+    if (this.installed && window.WebSocket === this.installed) {
+      window.WebSocket = this.originalWebSocket;
+    }
+    this.installed = null;
     this.connections.clear();
   }
 

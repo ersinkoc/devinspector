@@ -29,6 +29,9 @@ export interface NetworkError {
   timestamp: number;
 }
 
+/** Largest request/response body preview kept per entry (bytes). */
+const MAX_BODY_PREVIEW = 64 * 1024;
+
 type NetworkEventHandler = {
   onRequest?: (request: NetworkRequest) => void;
   onResponse?: (response: NetworkResponse) => void;
@@ -39,6 +42,7 @@ export class FetchInterceptor {
   private originalFetch: typeof fetch;
   private handlers: NetworkEventHandler;
   private requestMap: Map<string, NetworkRequest> = new Map();
+  private installed: typeof fetch | null = null;
 
   constructor(handlers: NetworkEventHandler = {}) {
     this.originalFetch = window.fetch;
@@ -49,7 +53,10 @@ export class FetchInterceptor {
     // eslint-disable-next-line @typescript-eslint/no-this-alias
     const self = this;
 
-    window.fetch = async function(
+    if (this.installed || typeof this.originalFetch !== 'function') return;
+
+    const instrumented = async function(
+      this: unknown,
       input: RequestInfo | URL,
       init?: RequestInit
     ): Promise<Response> {
@@ -61,7 +68,7 @@ export class FetchInterceptor {
       let headers: Record<string, string> = {};
       let body: any;
 
-      if (input instanceof Request) {
+      if (typeof Request !== 'undefined' && input instanceof Request) {
         url = input.url;
         method = input.method;
         input.headers.forEach((value, key) => {
@@ -107,53 +114,71 @@ export class FetchInterceptor {
       self.requestMap.set(id, request);
       self.handlers.onRequest?.(request);
 
+      let response: Response;
       try {
-        const response = await self.originalFetch.apply(window, [input, init]);
-        const duration = performance.now() - startTime;
-
-        const responseHeaders: Record<string, string> = {};
-        response.headers.forEach((value, key) => {
-          responseHeaders[key] = value;
-        });
-
-        const clonedResponse = response.clone();
-        const responseBody = await self.extractResponseBody(clonedResponse);
-        const size = self.calculateSize(responseBody, responseHeaders);
-
-        const networkResponse: NetworkResponse = {
-          id,
-          status: response.status,
-          statusText: response.statusText,
-          headers: responseHeaders,
-          body: responseBody,
-          size,
-          duration,
-          timestamp: Date.now(),
-          fromCache: self.isFromCache(response, duration)
-        };
-
-        self.handlers.onResponse?.(networkResponse);
-        self.requestMap.delete(id);
-
-        return response;
+        response = await self.originalFetch.apply(this ?? window, [input, init]);
       } catch (error: any) {
         const networkError: NetworkError = {
           id,
-          message: error.message || 'Network request failed',
-          stack: error.stack,
+          message: error?.message || 'Network request failed',
+          stack: error?.stack,
           timestamp: Date.now()
         };
 
         self.handlers.onError?.(networkError);
         self.requestMap.delete(id);
-        
+
         throw error;
       }
-    };
+
+      // Hand the response to the caller right away. The body preview is read from
+      // a clone in the background (capped), so streaming responses (SSE, long
+      // polling, large downloads) are never held back by the inspector.
+      const duration = performance.now() - startTime;
+      void self.reportResponse(id, response, duration);
+      return response;
+    } as typeof fetch;
+    this.installed = instrumented;
+    window.fetch = instrumented;
+  }
+
+  private async reportResponse(id: string, response: Response, duration: number): Promise<void> {
+    try {
+      const responseHeaders: Record<string, string> = {};
+      response.headers.forEach((value, key) => {
+        responseHeaders[key] = value;
+      });
+
+      let responseBody: any;
+      try {
+        responseBody = response.bodyUsed ? '[Body already read]' : await this.extractResponseBody(response.clone());
+      } catch {
+        responseBody = '[Unable to read response]';
+      }
+
+      this.handlers.onResponse?.({
+        id,
+        status: response.status,
+        statusText: response.statusText,
+        headers: responseHeaders,
+        body: responseBody,
+        size: this.calculateSize(responseBody, responseHeaders),
+        duration,
+        timestamp: Date.now(),
+        fromCache: this.isFromCache(response, duration)
+      });
+    } catch {
+      // A failing handler must not surface as an unhandled rejection in the page.
+    } finally {
+      this.requestMap.delete(id);
+    }
   }
 
   uninstall(): void {
-    window.fetch = this.originalFetch;
+    if (this.installed && window.fetch === this.installed) {
+      window.fetch = this.originalFetch;
+    }
+    this.installed = null;
     this.requestMap.clear();
   }
 
@@ -168,11 +193,11 @@ export class FetchInterceptor {
       const cloned = request.clone();
       
       if (contentType.includes('application/json')) {
-        return await cloned.json();
+        return await this.readPreview(cloned, true);
       } else if (contentType.includes('text/')) {
-        return await cloned.text();
+        return await this.readPreview(cloned, false);
       } else if (contentType.includes('application/x-www-form-urlencoded')) {
-        return await cloned.text();
+        return await this.readPreview(cloned, false);
       } else if (contentType.includes('multipart/form-data')) {
         return '[FormData]';
       }
@@ -183,14 +208,55 @@ export class FetchInterceptor {
     }
   }
 
+  /** Reads at most MAX_BODY_PREVIEW bytes from a cloned body, then cancels the clone. */
+  private async readCapped(body: Response | Request): Promise<{ text: string; truncated: boolean }> {
+    const stream = body.body;
+    if (!stream || typeof stream.getReader !== 'function') {
+      const text = await body.text();
+      return text.length > MAX_BODY_PREVIEW ? { text: text.slice(0, MAX_BODY_PREVIEW), truncated: true } : { text, truncated: false };
+    }
+    const reader = stream.getReader();
+    const decoder = new TextDecoder();
+    let text = '';
+    let received = 0;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) return { text: text + decoder.decode(), truncated: false };
+        received += value.byteLength;
+        text += decoder.decode(value, { stream: true });
+        if (received >= MAX_BODY_PREVIEW) return { text: text.slice(0, MAX_BODY_PREVIEW), truncated: true };
+      }
+    } finally {
+      reader.cancel().catch(() => undefined);
+    }
+  }
+
+  private async readPreview(body: Response | Request, asJson: boolean): Promise<any> {
+    const { text, truncated } = await this.readCapped(body);
+    if (truncated) return `${text}... [truncated]`;
+    if (asJson) {
+      try {
+        return JSON.parse(text);
+      } catch {
+        return text;
+      }
+    }
+    return text;
+  }
+
   private async extractResponseBody(response: Response): Promise<any> {
     try {
       const contentType = response.headers.get('content-type') || '';
-      
+
+      if (contentType.includes('text/event-stream')) {
+        response.body?.cancel().catch(() => undefined);
+        return '[Event stream]';
+      }
       if (contentType.includes('application/json')) {
-        return await response.json();
+        return await this.readPreview(response, true);
       } else if (contentType.includes('text/')) {
-        return await response.text();
+        return await this.readPreview(response, false);
       } else if (contentType.includes('image/')) {
         return '[Image data]';
       } else if (contentType.includes('video/')) {
@@ -199,8 +265,9 @@ export class FetchInterceptor {
         return '[Audio data]';
       }
       
-      const blob = await response.blob();
-      return `[Binary data: ${blob.size} bytes]`;
+      const length = response.headers.get('content-length');
+      response.body?.cancel().catch(() => undefined);
+      return length ? `[Binary data: ${length} bytes]` : '[Binary data]';
     } catch (error) {
       return '[Unable to read response]';
     }

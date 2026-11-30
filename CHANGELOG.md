@@ -5,6 +5,42 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-11-30
+
+### Fixed
+- **Node/bundler resolution**: `main` pointed at a CommonJS file inside a `"type": "module"` package, so `import '@oxog/devinspector'` in Node threw `exports is not defined in ES module scope` and `require()` returned an empty object. The package now ships `dist/index.js` (ESM), `dist/index.cjs` (CommonJS) and separate `.d.ts` / `.d.cts` types behind an `exports` map.
+- **Script-tag / CDN usage**: the UMD global `DevInspector` was a namespace object, so the documented `new DevInspector()` threw `DevInspector is not a constructor` (this also broke the bundled examples). The global is now the class, with every named export available as a static property. `unpkg`/`jsdelivr` fields point at the minified UMD bundle.
+- **Options were ignored**: the default export accepted no configuration. `enabled`, `position`, `theme`, `hotkeys`, `features`, `plugins`, `maxNetworkEntries`, `maxConsoleEntries`, `captureStackTraces`, `networkFilters.hideAssets`, `onError` and `onPerformanceIssue` now work as documented. `enabled: false` previously still patched `fetch`/XHR/console and added the widget.
+- **XSS**: console output, request URLs/methods, error messages and stacks were inserted into the panel as raw HTML, so e.g. `console.log('<img src=x onerror=...>')` or a fetched URL containing markup executed script. All captured values are now escaped (also in the legacy `OriginalDevInspector` UI).
+- **Unbounded memory**: network requests and errors were kept forever. They are now bounded by `maxNetworkEntries` / `maxErrorEntries`, console output by `maxConsoleEntries`, and huge log messages are truncated.
+- **`destroy()` left the page patched**: `window.fetch`, `XMLHttpRequest` and the console methods stayed wrapped, document/window listeners stayed attached, and the `requestAnimationFrame` loop kept running forever. `destroy()` now restores everything (without clobbering wrappers installed later by other code) and is idempotent.
+- **`XMLHttpRequest` replacement**: the constructor was replaced by a plain function, breaking `instanceof XMLHttpRequest` and `XMLHttpRequest.DONE` etc. The prototype methods are wrapped instead.
+- **`fetch(Request)`** was recorded as `GET [object Request]`; method and URL are now read from `Request`/`URL` inputs, and the caller's receiver and arguments are passed through unchanged.
+- **README API missing**: `on`/`once`/`off`, `track`, `markStart`/`markEnd`, `use`, `export`/`import` and `DevInspector.getInstance()` did not exist on the default export; they are implemented now.
+- **Performance**: every captured console message or request re-rendered the whole panel synchronously, even while hidden. Renders are now batched per microtask and skipped while the panel is closed; the FPS loop only runs while the panel is open.
+- **Mounting before `<body>` exists** (script in `<head>`) threw; the widget now mounts on `DOMContentLoaded`. Constructing the inspector during SSR / in Node no longer throws.
+- **Legacy `OriginalDevInspector`**:
+  - never initialised in real browsers because the WebSocket monitor assigned the read-only `WebSocket.CONNECTING` constant; `show()` then retried the failing initialisation in an endless microtask loop that froze the page and re-wrapped `fetch` each time.
+  - its fetch interceptor awaited the whole response body before resolving `fetch()`, so streaming responses (SSE, long polling) never resolved; bodies are now previewed from a clone in the background, capped at 64 KB.
+  - a `console:log` listener that logged caused infinite recursion; `destroy()` during the asynchronous initialisation left monitors installed; each request was stored twice (on request and again on response/error); per-connection bookkeeping and WebSocket messages grew without bound; the panel's document listeners were never removed; `enabled` defaulted to off in browsers without a `process` shim.
+- **`SimpleDevInspector`** used an inline `onclick` handler (blocked by CSP) and never removed its keydown listener.
+
+### Added
+- `getEntries(type)`, `clear(type)`, `toggleRecording()`/`recording`, `isEnabled`, `once()`, `VERSION`, and typed events (`DevInspectorEvents`).
+- Options `maxErrorEntries` (default 100) and `slowRequestThreshold` (default 3000 ms); slow requests emit `performance:issue` and call `onPerformanceIssue`.
+- "Production safety" documentation.
+
+### Changed
+- `enabled` now defaults to `process.env.NODE_ENV !== 'production'` for the default inspector, so production builds no longer show the widget unless `enabled: true` is passed. Without a `NODE_ENV` replacement (CDN bundle) it defaults to on.
+- Importing the package no longer assigns `window.EnhancedDevInspector`; use the `EnhancedDevInspector` export (or `DevInspector.EnhancedDevInspector` from the UMD global).
+- `use()` returns a promise that resolves once the plugin is installed.
+- The panel header shows the real package version (it was hard-coded to 1.1.0).
+- Deep imports are limited by the new `exports` map to `.`, `./package.json` and the two UMD bundles (`./dist/devinspector.umd.js`, `./dist/devinspector.umd.min.js`). The old `dist/devinspector.esm.js` / `dist/devinspector.cjs.js` files are gone.
+- Build moved to tsup (ESM/CJS/types) plus Rollup (UMD); tests to Vitest; lint to ESLint 9.
+
+### Deprecated
+- `OriginalDevInspector` and `SimpleDevInspector`; use the default export.
+
 ## [1.2.0] - 2025-07-01
 
 ### Added

@@ -3,10 +3,7 @@ node_modules/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
-package-lock.json
 
-# Build output (keep dist for npm publish)
-# dist/ - commented out for npm publishing
 *.tsbuildinfo
 build/
 
@@ -133,3 +130,5 @@ test-*
 
 # Documentation build
 docs/.vuepress/dist
+# Build output
+dist/

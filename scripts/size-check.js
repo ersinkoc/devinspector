@@ -20,8 +20,8 @@ const MAX_SIZE_GZIPPED = 50 * 1024; // 50KB
 console.log('\n📊 Bundle Size Report\n');
 
 const files = [
-  'dist/devinspector.esm.js',
-  'dist/devinspector.cjs.js',
+  'dist/index.js',
+  'dist/index.cjs',
   'dist/devinspector.umd.js',
   'dist/devinspector.umd.min.js'
 ];
@@ -48,10 +48,12 @@ files.forEach(file => {
     console.log('');
   } catch (error) {
     console.error(`❌ Error reading ${file}:`, error.message);
+    hasError = true;
   }
 });
 
 if (hasError) {
   console.log('⚠️  Bundle size exceeds recommended limits!');
   console.log('Consider using dynamic imports for optional features.\n');
+  process.exitCode = 1;
 }

@@ -1,37 +1,10 @@
 import { EventEmitter } from './event-emitter';
 import { CircularStorage, IndexedStorage } from './storage';
 import { PluginSystem } from './plugin-system';
+import type { DevInspectorConfig } from './config';
+import { defaultEnabled, hasDom } from './env';
 
-export interface DevInspectorConfig {
-  enabled?: boolean;
-  position?: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
-  theme?: 'dark' | 'light' | 'auto';
-  hotkeys?: {
-    toggle?: string;
-    minimize?: string;
-  };
-  features?: {
-    network?: boolean;
-    console?: boolean;
-    performance?: boolean;
-    errors?: boolean;
-    state?: boolean;
-    dom?: boolean;
-    storage?: boolean;
-  };
-  plugins?: any[];
-  maxNetworkEntries?: number;
-  maxConsoleEntries?: number;
-  captureStackTraces?: boolean;
-  networkFilters?: {
-    hideAssets?: boolean;
-    hideCached?: boolean;
-  };
-  onError?: (error: Error) => void;
-  onPerformanceIssue?: (issue: any) => void;
-  workerUrl?: string;
-  remoteConfig?: any;
-}
+export type { DevInspectorConfig };
 
 export interface InspectorEvents {
   'inspector:ready': void;
@@ -70,6 +43,10 @@ export interface InspectorEvents {
   'plugin:disabled': { name: string };
 }
 
+/**
+ * @deprecated The original, asynchronously initialised inspector. It is kept for
+ * backwards compatibility; use the default export (`DevInspector`) instead.
+ */
 export class DevInspector {
   private static instance: DevInspector | null = null;
   private config: Required<DevInspectorConfig>;
@@ -85,6 +62,8 @@ export class DevInspector {
   private ui: any = null;
   private initialized: boolean = false;
   private cleanupFunctions: (() => void)[] = [];
+  private initPromise: Promise<void> | null = null;
+  private destroyed: boolean = false;
 
   constructor(config: DevInspectorConfig = {}) {
     if (DevInspector.instance) {
@@ -111,7 +90,7 @@ export class DevInspector {
     });
 
     this.errorStorage = new CircularStorage({
-      maxSize: 100,
+      maxSize: this.config.maxErrorEntries,
       onEvict: (entry) => this.events.emit('error:evict', entry)
     });
 
@@ -136,7 +115,7 @@ export class DevInspector {
 
   private mergeConfig(config: DevInspectorConfig): Required<DevInspectorConfig> {
     const defaultConfig: Required<DevInspectorConfig> = {
-      enabled: typeof process !== 'undefined' && process.env?.NODE_ENV !== 'production',
+      enabled: defaultEnabled(),
       position: 'bottom-right',
       theme: 'auto',
       hotkeys: {
@@ -162,6 +141,8 @@ export class DevInspector {
       },
       onError: () => {},
       onPerformanceIssue: () => {},
+      maxErrorEntries: 100,
+      slowRequestThreshold: 3000,
       workerUrl: undefined,
       remoteConfig: null
     };
@@ -175,19 +156,32 @@ export class DevInspector {
     };
   }
 
-  private async init(): Promise<void> {
-    if (this.initialized) return;
+  private init(): Promise<void> {
+    // Share one initialisation between the constructor and show(), so monitors
+    // are never installed twice.
+    if (!this.initPromise) this.initPromise = this.runInit();
+    return this.initPromise;
+  }
+
+  private async runInit(): Promise<void> {
+    if (this.initialized || this.destroyed || !hasDom()) return;
 
     try {
       await this.loadMonitors();
+      if (this.destroyed) return this.teardown();
       await this.loadUI();
+      if (this.destroyed) return this.teardown();
       await this.registerPlugins();
+      if (this.destroyed) return this.teardown();
       this.setupHotkeys();
       this.setupErrorHandlers();
       
       this.initialized = true;
       this.events.emit('inspector:ready');
     } catch (error) {
+      // Undo whatever was installed before the failure.
+      this.teardown();
+      this.initPromise = null;
       console.error('Failed to initialize DevInspector:', error);
       this.config.onError?.(error as Error);
     }
@@ -323,8 +317,12 @@ export class DevInspector {
   }
 
   show(): void {
+    if (this.destroyed) return;
     if (!this.initialized) {
-      this.init().then(() => this.show()).catch(err => {
+      this.init().then(() => {
+        // Only retry show() once init has actually succeeded (no retry loop on failure).
+        if (this.initialized && !this.destroyed) this.show();
+      }).catch(err => {
         console.error('Failed to show inspector:', err);
         this.config.onError?.(err);
       });
@@ -357,8 +355,14 @@ export class DevInspector {
     }
   }
 
-  destroy(): void {
-    this.monitors.forEach(monitor => monitor.stop?.());
+  private teardown(): void {
+    this.monitors.forEach(monitor => {
+      try {
+        monitor.stop?.();
+      } catch (error) {
+        console.error('DevInspector: failed to stop a monitor', error);
+      }
+    });
     this.monitors.clear();
 
     this.ui?.destroy();
@@ -366,6 +370,12 @@ export class DevInspector {
 
     this.cleanupFunctions.forEach(cleanup => cleanup());
     this.cleanupFunctions = [];
+  }
+
+  destroy(): void {
+    // A destroy() during the asynchronous init is honoured once init resumes.
+    this.destroyed = true;
+    this.teardown();
 
     this.events.emit('inspector:destroy');
     this.events.removeAllListeners();

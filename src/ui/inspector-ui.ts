@@ -2,6 +2,7 @@ import { DevInspector } from '../core/inspector';
 import { FloatingWidget } from './components/floating-widget';
 import { MainPanel, TabConfig } from './components/main-panel';
 import { createStyles } from './styles';
+import { escapeHtml } from '../core/env';
 
 export class DevInspectorUI {
   private inspector: DevInspector;
@@ -27,9 +28,8 @@ export class DevInspectorUI {
   private injectStyles(): void {
     this.styleElement = document.createElement('style');
     const theme = this.inspector.getConfig().theme;
-    const resolvedTheme = theme === 'auto' ? 
-      (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : 
-      theme;
+    const prefersDark = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const resolvedTheme = theme === 'auto' ? (prefersDark ? 'dark' : 'light') : theme;
     this.styleElement.textContent = createStyles(resolvedTheme);
     document.head.appendChild(this.styleElement);
   }
@@ -210,7 +210,7 @@ export class DevInspectorUI {
     entry.dataset.requestId = request.id;
     entry.innerHTML = `
       <div style="display: flex; justify-content: space-between; align-items: center;">
-        <span>${request.method} ${request.url}</span>
+        <span>${escapeHtml(request.method)} ${escapeHtml(request.url)}</span>
         <span class="devinspector-status info">Pending</span>
       </div>
       <div class="devinspector-timestamp">${new Date(request.timestamp).toLocaleTimeString()}</div>
@@ -220,7 +220,7 @@ export class DevInspectorUI {
   }
 
   private updateNetworkEntry(panel: HTMLElement, response: any): void {
-    const entry = panel.querySelector(`[data-request-id="${response.id}"]`);
+    const entry = Array.from(panel.querySelectorAll<HTMLElement>('[data-request-id]')).find(el => el.dataset.requestId === String(response.id));
     if (!entry) return;
 
     const status = entry.querySelector('.devinspector-status');
@@ -241,10 +241,10 @@ export class DevInspectorUI {
     }
 
     const consoleEntry = document.createElement('div');
-    consoleEntry.className = `devinspector-console-entry ${entry.level}`;
+    consoleEntry.className = `devinspector-console-entry ${String(entry.level).replace(/[^a-zA-Z]/g, '')}`;
     consoleEntry.innerHTML = `
-      <span class="devinspector-console-level">${entry.level}</span>
-      <span class="devinspector-console-content">${this.formatConsoleArgs(entry.formattedArgs)}</span>
+      <span class="devinspector-console-level">${escapeHtml(entry.level)}</span>
+      <span class="devinspector-console-content">${escapeHtml(this.formatConsoleArgs(entry.formattedArgs))}</span>
       <span class="devinspector-timestamp">${new Date(entry.timestamp).toLocaleTimeString()}</span>
     `;
 
@@ -265,9 +265,9 @@ export class DevInspectorUI {
     const errorEntry = document.createElement('div');
     errorEntry.className = 'devinspector-error-group';
     errorEntry.innerHTML = `
-      <div class="devinspector-error-message">${error.message}</div>
+      <div class="devinspector-error-message">${escapeHtml(error.message)}</div>
       <div class="devinspector-timestamp">${new Date(error.timestamp).toLocaleTimeString()}</div>
-      ${error.stack ? `<pre class="devinspector-error-stack">${error.stack.join('\n')}</pre>` : ''}
+      ${error.stack ? `<pre class="devinspector-error-stack">${escapeHtml(Array.isArray(error.stack) ? error.stack.join('\n') : error.stack)}</pre>` : ''}
     `;
 
     list.appendChild(errorEntry);
