@@ -49,13 +49,13 @@ export interface InspectorEvents {
  */
 export class DevInspector {
   private static instance: DevInspector | null = null;
-  private config: Required<DevInspectorConfig>;
-  private events: EventEmitter<InspectorEvents>;
-  private pluginSystem: PluginSystem;
-  private networkStorage: CircularStorage<any>;
-  private consoleStorage: CircularStorage<any>;
-  private performanceStorage: IndexedStorage<any>;
-  private errorStorage: CircularStorage<any>;
+  private config!: Required<DevInspectorConfig>;
+  private events!: EventEmitter<InspectorEvents>;
+  private pluginSystem!: PluginSystem;
+  private networkStorage!: CircularStorage<any>;
+  private consoleStorage!: CircularStorage<any>;
+  private performanceStorage!: IndexedStorage<any>;
+  private errorStorage!: CircularStorage<any>;
   private isVisible: boolean = false;
   private isMinimized: boolean = false;
   private monitors: Map<string, any> = new Map();
@@ -107,7 +107,7 @@ export class DevInspector {
     });
 
     if (this.config.enabled) {
-      this.init();
+      void this.init();
     }
 
     DevInspector.instance = this;
@@ -143,7 +143,7 @@ export class DevInspector {
       onPerformanceIssue: () => {},
       maxErrorEntries: 100,
       slowRequestThreshold: 3000,
-      workerUrl: undefined,
+      workerUrl: undefined as unknown as string,
       remoteConfig: null
     };
 

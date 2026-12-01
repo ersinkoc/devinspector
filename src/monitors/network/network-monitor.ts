@@ -1,7 +1,7 @@
-import { DevInspector } from '../../core/inspector';
-import { FetchInterceptor, NetworkRequest, NetworkResponse, NetworkError } from './fetch-interceptor';
+import { type DevInspector } from '../../core/inspector';
+import { FetchInterceptor, type NetworkRequest, type NetworkResponse, type NetworkError } from './fetch-interceptor';
 import { XHRInterceptor } from './xhr-interceptor';
-import { WebSocketMonitor, WebSocketConnection, WebSocketMessage, WebSocketError } from './websocket-monitor';
+import { WebSocketMonitor, type WebSocketConnection, type WebSocketMessage, type WebSocketError } from './websocket-monitor';
 
 /** Messages (and errors) remembered per WebSocket connection. */
 const MAX_WEBSOCKET_MESSAGES = 500;

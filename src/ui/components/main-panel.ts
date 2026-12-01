@@ -1,4 +1,4 @@
-import { DevInspector } from '../../core/inspector';
+import { type DevInspector } from '../../core/inspector';
 
 export interface TabConfig {
   id: string;
@@ -10,9 +10,9 @@ export interface TabConfig {
 export class MainPanel {
   private inspector: DevInspector;
   private element: HTMLDivElement;
-  private headerElement: HTMLDivElement;
-  private tabsElement: HTMLDivElement;
-  private bodyElement: HTMLDivElement;
+  private headerElement!: HTMLDivElement;
+  private tabsElement!: HTMLDivElement;
+  private bodyElement!: HTMLDivElement;
   private tabs: Map<string, TabConfig> = new Map();
   private activeTab: string | null = null;
   private isDragging = false;

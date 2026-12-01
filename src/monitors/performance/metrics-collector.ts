@@ -73,7 +73,7 @@ export class MetricsCollector {
     try {
       const lcpObserver = new PerformanceObserver((list) => {
         const entries = list.getEntries();
-        const lastEntry = entries[entries.length - 1];
+        const lastEntry = entries[entries.length - 1]!;
         this.metrics.LCP = Math.round(lastEntry.startTime);
         this.reportMetrics();
       });
@@ -194,7 +194,7 @@ export class MetricsCollector {
       const measures = performance.getEntriesByName(name, 'measure');
       
       if (measures.length > 0) {
-        const measure = measures[measures.length - 1];
+        const measure = measures[measures.length - 1]!;
         return measure.duration;
       }
     } catch (e) {

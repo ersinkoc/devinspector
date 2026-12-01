@@ -16,3 +16,15 @@ for (const file of [pkg.unpkg, './dist/devinspector.umd.js']) {
   dom.window.close();
 }
 console.log('UMD script-tag example ok');
+
+// The ./dist/devinspector.umd*.js export subpaths load the CommonJS copies of the bundles.
+const requireFromProject = createRequire(join(process.cwd(), 'package.json'));
+for (const subpath of ['dist/devinspector.umd.js', 'dist/devinspector.umd.min.js']) {
+  const required = requireFromProject(`@oxog/devinspector/${subpath}`);
+  const { default: imported } = await import(`@oxog/devinspector/${subpath}`);
+  assert.equal(imported, required);
+  assert.equal(typeof required, 'function');
+  assert.equal(required.VERSION, pkg.version);
+  assert.equal(typeof required.BasePlugin, 'function');
+}
+console.log('UMD export subpaths ok');

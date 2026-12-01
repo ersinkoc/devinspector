@@ -16,13 +16,13 @@ class AppComponent {
 export class MyPlugin extends BasePlugin {
   name = 'my-plugin';
   version = '1.0.0';
-  description = 'My custom plugin';
+  override description = 'My custom plugin';
 
   async onInstall() {
     this.events.on('network:request', this.handleRequest.bind(this));
   }
 
-  onUninstall() {}
+  override onUninstall() {}
 
   handleRequest(request: InspectorNetworkEntry) {
     return request.url;

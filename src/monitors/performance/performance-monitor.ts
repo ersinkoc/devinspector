@@ -1,8 +1,8 @@
-import { DevInspector } from '../../core/inspector';
-import { FPSMonitor, FPSData } from './fps-monitor';
-import { MemoryMonitor, MemoryData } from './memory-monitor';
-import { MetricsCollector, PerformanceMetrics } from './metrics-collector';
-import { LongTaskDetector, LongTask } from './long-task-detector';
+import { type DevInspector } from '../../core/inspector';
+import { FPSMonitor, type FPSData } from './fps-monitor';
+import { MemoryMonitor, type MemoryData } from './memory-monitor';
+import { MetricsCollector, type PerformanceMetrics } from './metrics-collector';
+import { LongTaskDetector, type LongTask } from './long-task-detector';
 import { throttle } from '../../core/utils';
 
 export interface PerformanceData {

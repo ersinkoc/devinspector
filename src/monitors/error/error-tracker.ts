@@ -109,7 +109,7 @@ export class ErrorTracker {
       colno = error.colno;
       
       if (error.error) {
-        stack = error.error.stack ? error.error.stack.split('\n').map(line => line.trim()) : [];
+        stack = error.error.stack ? error.error.stack.split('\n').map((line: string) => line.trim()) : [];
         errorObject = error.error;
       }
     } else if ('reason' in error && error instanceof PromiseRejectionEvent) {
@@ -213,7 +213,7 @@ export class ErrorTracker {
 
     // Add top stack frame if available
     if (errorInfo.stackFrames && errorInfo.stackFrames.length > 0) {
-      const topFrame = errorInfo.stackFrames[0];
+      const topFrame = errorInfo.stackFrames[0]!;
       if (topFrame.fileName) {
         parts.push(topFrame.fileName);
         if (topFrame.functionName) {

@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- The `./dist/devinspector.umd.js` and `./dist/devinspector.umd.min.js` export subpaths
+  were UMD (CommonJS-style) files in a `"type": "module"` package, so Node and
+  bundlers loaded them as ES modules with no exports (`require()` threw on Node 18/20).
+  They now resolve to CommonJS copies (`dist/devinspector.umd*.cjs`, same code), so
+  `import` and `require()` return the `DevInspector` class, typed by the new
+  `dist/devinspector.umd.d.cts` (with `typesVersions` for `moduleResolution: "node"`).
+  Loaded this way they set `module.exports` instead of the `DevInspector` global.
+  The `dist/devinspector.umd*.js` files used by `<script>` tags and CDN URLs are unchanged.
+
+### Changed
+- The CommonJS build (`dist/index.cjs`) now runs in strict mode (`"use strict"`), like the
+  ES module and UMD builds already did.
+
+### Internal
+- Tooling: adopted oxog-standard. Lint is ESLint 10 with typescript-eslint
+  recommended-type-checked, TypeScript checks are strict; managed CI (Node 18 to 26)
+  and Trusted Publishing release workflow; packed-archive checks with publint and
+  Are The Types Wrong.
+
 ## [1.3.0] - 2026-11-30
 
 ### Fixed

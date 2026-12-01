@@ -1,6 +1,6 @@
-import { DevInspector } from '../core/inspector';
+import { type DevInspector } from '../core/inspector';
 import { FloatingWidget } from './components/floating-widget';
-import { MainPanel, TabConfig } from './components/main-panel';
+import { MainPanel, type TabConfig } from './components/main-panel';
 import { createStyles } from './styles';
 import { escapeHtml } from '../core/env';
 
@@ -18,6 +18,7 @@ export class DevInspectorUI {
     this.mainPanel = new MainPanel(inspector);
   }
 
+  // eslint-disable-next-line @typescript-eslint/require-await -- async by contract: callers await init()
   async init(): Promise<void> {
     this.injectStyles();
     this.setupTabs();

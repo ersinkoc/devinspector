@@ -43,7 +43,7 @@ export class SourceMapSupport {
     
     if (!match) return frame;
 
-    const [, functionName, fileUrl, line, column] = match;
+    const [, functionName, fileUrl, line, column] = match as unknown as [string, string | undefined, string, string, string];
     const lineNumber = parseInt(line, 10);
     const columnNumber = parseInt(column, 10);
 
@@ -102,7 +102,7 @@ export class SourceMapSupport {
       const match = lastLines.match(this.sourceMapUrlRegex);
       if (!match) return null;
 
-      const sourceMapUrl = match[1];
+      const sourceMapUrl = match[1]!;
       
       // Handle relative URLs
       if (sourceMapUrl.startsWith('data:')) {
@@ -127,7 +127,7 @@ export class SourceMapSupport {
 
       if (sourceMapUrl.startsWith('data:')) {
         // Inline source map
-        const base64 = sourceMapUrl.split(',')[1];
+        const base64 = sourceMapUrl.split(',')[1]!;
         sourceMapData = atob(base64);
       } else {
         // External source map

@@ -1,5 +1,5 @@
-import { DevInspector } from '../../core/inspector';
-import { ErrorTracker, ErrorInfo } from './error-tracker';
+import { type DevInspector } from '../../core/inspector';
+import { ErrorTracker, type ErrorInfo } from './error-tracker';
 import { SourceMapSupport } from './source-map-support';
 
 export class ErrorMonitor {
@@ -17,6 +17,7 @@ export class ErrorMonitor {
 
   constructor(inspector: DevInspector) {
     this.inspector = inspector;
+    // eslint-disable-next-line @typescript-eslint/no-misused-promises -- 1.x behaviour: the tracker does not await the handler
     this.errorTracker = new ErrorTracker(this.handleError.bind(this));
     this.sourceMapSupport = new SourceMapSupport();
   }
@@ -43,6 +44,7 @@ export class ErrorMonitor {
     // Install error handler
     window.onerror = (message, source, lineno, colno, error) => {
       const errorEvent = new ErrorEvent('error', {
+        // eslint-disable-next-line @typescript-eslint/no-base-to-string -- onerror passes a string or an Event
         message: String(message),
         filename: source,
         lineno,

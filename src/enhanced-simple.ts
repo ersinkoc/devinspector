@@ -88,7 +88,7 @@ export interface DevInspectorEvents {
 
 type ConsoleMethod = 'log' | 'info' | 'warn' | 'error' | 'debug';
 type TabId = 'network' | 'console' | 'performance' | 'errors';
-type AnyFunction = (...args: any[]) => any;
+type AnyFunction = (...args: any[]) => unknown;
 
 interface ResolvedConfig {
   enabled: boolean;
@@ -107,7 +107,7 @@ interface ResolvedConfig {
 }
 
 interface Patch {
-  target: any;
+  target: object;
   key: string;
   original: unknown;
   replacement: unknown;
@@ -174,9 +174,11 @@ function stringifyArg(arg: unknown): string {
         },
         2
       );
+      // eslint-disable-next-line @typescript-eslint/no-base-to-string -- fallback for values JSON cannot represent
       return json === undefined ? String(arg) : json;
     } catch {
       try {
+        // eslint-disable-next-line @typescript-eslint/no-base-to-string -- last-resort text for unserialisable objects
         return String(arg);
       } catch {
         return '[object]';
@@ -286,7 +288,7 @@ export class EnhancedDevInspector {
   /** The most recently created inspector that is still alive, if any. */
   static getInstance(): EnhancedDevInspector | null {
     const { instances } = EnhancedDevInspector;
-    return instances.length > 0 ? instances[instances.length - 1] : null;
+    return instances.length > 0 ? instances[instances.length - 1]! : null;
   }
 
   private static resolveConfig(config: DevInspectorConfig): ResolvedConfig {
@@ -547,7 +549,7 @@ export class EnhancedDevInspector {
     for (const patch of this.patches.reverse()) {
       // Only restore when nobody has wrapped our replacement since; otherwise the
       // replacement stays in place but passes straight through (destroyed flag).
-      if (patch.target[patch.key] === patch.replacement) patch.target[patch.key] = patch.original;
+      if ((patch.target as Record<string, unknown>)[patch.key] === patch.replacement) (patch.target as Record<string, unknown>)[patch.key] = patch.original;
     }
     this.patches = [];
     for (const cleanup of this.cleanups.splice(0)) {
@@ -607,9 +609,9 @@ export class EnhancedDevInspector {
     if (list.length > max) list.length = max;
   }
 
-  private patch(target: any, key: string, replacement: unknown): void {
-    const original = target[key];
-    target[key] = replacement;
+  private patch(target: object, key: string, replacement: unknown): void {
+    const original = (target as Record<string, unknown>)[key];
+    (target as Record<string, unknown>)[key] = replacement;
     this.patches.push({ target, key, original, replacement });
   }
 
@@ -638,6 +640,7 @@ export class EnhancedDevInspector {
   }
 
   private interceptFetch(): void {
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- called through Reflect.apply with the caller's receiver
     const originalFetch = typeof window.fetch === 'function' ? window.fetch : null;
     if (!originalFetch) return;
     // eslint-disable-next-line @typescript-eslint/no-this-alias
@@ -650,12 +653,12 @@ export class EnhancedDevInspector {
         entry = { id: nextId(), type: 'fetch', url: requestUrl(args[0]), method: requestMethod(args[0], args[1]), status: 'pending', timestamp: Date.now() };
         self.addNetworkEntry(entry);
       });
-      if (!entry) return Reflect.apply(originalFetch, this, args) as Promise<Response>;
+      if (!entry) return Reflect.apply(originalFetch, this, args);
       const tracked = entry as InspectorNetworkEntry;
       let result: Promise<Response>;
       try {
         // Call through with the caller's receiver and arguments untouched.
-        result = Reflect.apply(originalFetch, this, args) as Promise<Response>;
+        result = Reflect.apply(originalFetch, this, args);
       } catch (error) {
         self.capture(() => self.finishNetworkEntry(tracked, 'error', performance.now() - start, error instanceof Error ? error.message : String(error)));
         throw error;
@@ -678,7 +681,9 @@ export class EnhancedDevInspector {
     const XHR = typeof XMLHttpRequest === 'function' ? XMLHttpRequest : null;
     if (!XHR) return;
     const proto = XHR.prototype;
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- re-applied to each request through Reflect.apply
     const originalOpen = proto.open as AnyFunction;
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- re-applied to each request through Reflect.apply
     const originalSend = proto.send as AnyFunction;
     // eslint-disable-next-line @typescript-eslint/no-this-alias
     const self = this;
@@ -689,13 +694,13 @@ export class EnhancedDevInspector {
       if (!self.destroyed) {
         self.xhrState.set(this, { method: typeof args[0] === 'string' ? args[0].toUpperCase() : 'GET', url: requestUrl(args[1]) });
       }
-      return Reflect.apply(originalOpen, this, args);
+      return Reflect.apply(originalOpen, this, args) as unknown;
     };
 
     const send = function (this: XMLHttpRequest, ...args: unknown[]) {
       const state = self.xhrState.get(this);
       if (state) self.capture(() => self.trackXhr(this, state));
-      return Reflect.apply(originalSend, this, args);
+      return Reflect.apply(originalSend, this, args) as unknown;
     };
 
     this.patch(proto, 'open', open);
@@ -738,7 +743,7 @@ export class EnhancedDevInspector {
       if (typeof original !== 'function') continue;
       const wrapper = function (this: unknown, ...args: unknown[]) {
         // The real console runs first and its result (and any exception) is passed through.
-        const result = Reflect.apply(original as AnyFunction, this === undefined ? console : this, args);
+        const result = Reflect.apply(original as AnyFunction, this === undefined ? console : this, args) as unknown;
         self.capture(() => {
           const entry: InspectorConsoleEntry = {
             id: nextId(),

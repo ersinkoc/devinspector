@@ -1,5 +1,5 @@
-import { DevInspector } from '../../core/inspector';
-import { ConsoleInterceptor, ConsoleEntry } from './console-interceptor';
+import { type DevInspector } from '../../core/inspector';
+import { ConsoleInterceptor, type ConsoleEntry } from './console-interceptor';
 import { LogFormatter } from './log-formatter';
 
 export interface ConsoleFilter {
@@ -70,7 +70,7 @@ export class ConsoleMonitor {
   private setupCommandExecution(): void {
     // This would be called by the UI to execute commands
     this.inspector.on('console:execute', (command: string) => {
-      this.executeCommand(command);
+      void this.executeCommand(command);
     });
   }
 

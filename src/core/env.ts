@@ -39,5 +39,5 @@ const HTML_ESCAPES: Record<string, string> = {
 
 /** Escapes a value for use in HTML text or a quoted attribute. */
 export function escapeHtml(value: unknown): string {
-  return String(value).replace(/[&<>"'`]/g, ch => HTML_ESCAPES[ch]);
+  return String(value).replace(/[&<>"'`]/g, ch => HTML_ESCAPES[ch] as string);
 }

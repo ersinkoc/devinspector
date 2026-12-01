@@ -21,9 +21,9 @@ describe('ConsoleMonitor', () => {
     });
 
     it('should navigate up through history', () => {
-      consoleMonitor.executeCommand('cmd1');
-      consoleMonitor.executeCommand('cmd2');
-      consoleMonitor.executeCommand('cmd3');
+      void consoleMonitor.executeCommand('cmd1');
+      void consoleMonitor.executeCommand('cmd2');
+      void consoleMonitor.executeCommand('cmd3');
 
       expect(consoleMonitor.navigateHistory('up')).toBe('cmd3');
       expect(consoleMonitor.navigateHistory('up')).toBe('cmd2');
@@ -32,9 +32,9 @@ describe('ConsoleMonitor', () => {
     });
 
     it('should navigate down through history', () => {
-      consoleMonitor.executeCommand('cmd1');
-      consoleMonitor.executeCommand('cmd2');
-      consoleMonitor.executeCommand('cmd3');
+      void consoleMonitor.executeCommand('cmd1');
+      void consoleMonitor.executeCommand('cmd2');
+      void consoleMonitor.executeCommand('cmd3');
 
       // Navigate up
       consoleMonitor.navigateHistory('up');
@@ -48,8 +48,8 @@ describe('ConsoleMonitor', () => {
 
     it('should allow navigating down past last command to empty input', () => {
       // Bug fix: should allow going one position beyond array length
-      consoleMonitor.executeCommand('cmd1');
-      consoleMonitor.executeCommand('cmd2');
+      void consoleMonitor.executeCommand('cmd1');
+      void consoleMonitor.executeCommand('cmd2');
 
       // Navigate up
       consoleMonitor.navigateHistory('up');
@@ -66,18 +66,18 @@ describe('ConsoleMonitor', () => {
 
   describe('getHistory', () => {
     it('should return command history', () => {
-      consoleMonitor.executeCommand('cmd1');
-      consoleMonitor.executeCommand('cmd2');
+      void consoleMonitor.executeCommand('cmd1');
+      void consoleMonitor.executeCommand('cmd2');
 
       const history = consoleMonitor.getHistory();
       expect(history).toEqual(['cmd1', 'cmd2']);
     });
 
     it('should return a copy of history', () => {
-      consoleMonitor.executeCommand('cmd1');
+      void consoleMonitor.executeCommand('cmd1');
 
       const history1 = consoleMonitor.getHistory();
-      consoleMonitor.executeCommand('cmd2');
+      void consoleMonitor.executeCommand('cmd2');
       const history2 = consoleMonitor.getHistory();
 
       expect(history1).toEqual(['cmd1']);

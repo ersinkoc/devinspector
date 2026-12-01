@@ -287,7 +287,7 @@ export class ConsoleInterceptor {
     
     if (!match) return undefined;
     
-    const [, , file, line, column] = match;
+    const [, , file, line, column] = match as unknown as [string, string | undefined, string, string, string];
     
     return {
       file: file.replace(/^.*\//, ''), // Get just filename

@@ -69,7 +69,7 @@ export class EventEmitter<Events extends Record<string, any> = Record<string, an
       } catch (error) {
         if (this.captureRejections) {
           // Use type assertion for recursive error emit
-          (this.emit as any)('error', error);
+          (this.emit as (event: string, data: unknown) => boolean)('error', error);
         } else {
           console.error(`Error in event listener for "${String(event)}":`, error);
         }

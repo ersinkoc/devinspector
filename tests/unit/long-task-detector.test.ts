@@ -1,4 +1,4 @@
-import { LongTaskDetector, LongTask } from '../../src/monitors/performance/long-task-detector';
+import { LongTaskDetector, type LongTask } from '../../src/monitors/performance/long-task-detector';
 
 describe('LongTaskDetector', () => {
   let detector: LongTaskDetector;

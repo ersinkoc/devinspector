@@ -1,5 +1,5 @@
 import { generateId } from '../../core/utils';
-import { NetworkRequest, NetworkResponse, NetworkError } from './fetch-interceptor';
+import { type NetworkRequest, type NetworkResponse, type NetworkError } from './fetch-interceptor';
 
 type XHREventHandler = {
   onRequest?: (request: NetworkRequest) => void;

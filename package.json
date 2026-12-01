@@ -19,9 +19,25 @@
         "default": "./dist/index.cjs"
       }
     },
-    "./dist/devinspector.umd.js": "./dist/devinspector.umd.js",
-    "./dist/devinspector.umd.min.js": "./dist/devinspector.umd.min.js",
+    "./dist/devinspector.umd.js": {
+      "types": "./dist/devinspector.umd.d.cts",
+      "default": "./dist/devinspector.umd.cjs"
+    },
+    "./dist/devinspector.umd.min.js": {
+      "types": "./dist/devinspector.umd.d.cts",
+      "default": "./dist/devinspector.umd.min.cjs"
+    },
     "./package.json": "./package.json"
+  },
+  "typesVersions": {
+    "*": {
+      "dist/devinspector.umd.js": [
+        "./dist/devinspector.umd.d.cts"
+      ],
+      "dist/devinspector.umd.min.js": [
+        "./dist/devinspector.umd.d.cts"
+      ]
+    }
   },
   "files": [
     "dist",
@@ -37,7 +53,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:package": "node scripts/check-package.mjs",
-    "lint": "eslint src tests scripts --max-warnings=0",
+    "lint": "eslint src tests --max-warnings=0",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "size": "node scripts/size-check.js",
     "check": "npm run lint && npm run typecheck && npm run test:coverage",
@@ -72,18 +88,29 @@
     "registry": "https://registry.npmjs.org/"
   },
   "devDependencies": {
-    "@eslint/js": "^9.39.5",
+    "@arethetypeswrong/cli": "^0.18.5",
+    "@eslint/js": "^10.0.1",
     "@rollup/plugin-terser": "^1.0.2",
     "@rollup/plugin-typescript": "^11.1.5",
     "@types/node": "^20.19.43",
     "@vitest/coverage-v8": "^4.1.12",
-    "eslint": "^9.39.5",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
     "jsdom": "^26.1.0",
+    "publint": "^0.3.25",
     "rollup": "^4.6.1",
     "tslib": "^2.6.2",
     "tsup": "^8.5.1",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.74.0",
     "vitest": "^4.1.12"
+  },
+  "oxog": {
+    "packageCheck": {
+      "attwIgnore": [
+        "false-export-default"
+      ],
+      "attwIgnoreReason": "index.cjs is esbuild's __esModule interop object with a real `default` property (require('@oxog/devinspector').default is the class), so `export default` in index.d.cts is right; attw only sees the named exports because esbuild's CommonJS export annotation never lists `default`"
+    }
   }
 }

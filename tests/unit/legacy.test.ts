@@ -35,7 +35,7 @@ describe('legacy OriginalDevInspector', () => {
   beforeEach(() => {
     savedWebSocket = window.WebSocket;
     window.WebSocket = fakeWebSocketClass();
-    window.fetch = (async () => new Response('ok')) as typeof fetch;
+    window.fetch = (async () => new Response('ok'));
     vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => setTimeout(() => cb(performance.now()), 16) as unknown as number);
     vi.stubGlobal('cancelAnimationFrame', (id: number) => clearTimeout(id));
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -158,7 +158,7 @@ describe('legacy FetchInterceptor', () => {
       new Response('{"a":1}', { headers: { 'content-type': 'application/json' } }),
       new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'application/octet-stream', 'content-length': '3' } }),
     ];
-    window.fetch = (async () => responses.shift()!) as typeof fetch;
+    window.fetch = (async () => responses.shift()!);
     const onResponse = vi.fn();
     const interceptor = new FetchInterceptor({ onResponse });
     interceptor.install();
@@ -195,7 +195,7 @@ describe('legacy FetchInterceptor', () => {
     await expect(window.fetch('/x')).rejects.toBe(failure);
     expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: 'offline' }));
     const other = vi.fn();
-    window.fetch = other as unknown as typeof fetch;
+    window.fetch = other;
     interceptor.uninstall();
     expect(window.fetch).toBe(other);
     window.fetch = base;
@@ -203,7 +203,7 @@ describe('legacy FetchInterceptor', () => {
 
   it('reads Request bodies from a clone', async () => {
     const original = vi.fn(async (input: RequestInfo | URL) => new Response(await (input as Request).text()));
-    window.fetch = original as unknown as typeof fetch;
+    window.fetch = original;
     const onRequest = vi.fn();
     const interceptor = new FetchInterceptor({ onRequest });
     interceptor.install();
@@ -244,7 +244,7 @@ describe('legacy WebSocketMonitor / XHRInterceptor / ConsoleInterceptor', () => 
     const interceptor = new XHRInterceptor({});
     interceptor.install();
     expect(XMLHttpRequest.prototype.open).not.toBe(open);
-    const foreign = function (this: XMLHttpRequest) {} as unknown as typeof send;
+    const foreign = function (this: XMLHttpRequest) {};
     XMLHttpRequest.prototype.send = foreign;
     interceptor.uninstall();
     expect(XMLHttpRequest.prototype.open).toBe(open);
@@ -254,13 +254,13 @@ describe('legacy WebSocketMonitor / XHRInterceptor / ConsoleInterceptor', () => 
 
   it('ConsoleInterceptor passes results through and captures caller frames', () => {
     const saved = console.error;
-    console.error = vi.fn(() => 'r') as unknown as typeof console.error;
+    console.error = vi.fn(() => 'r');
     const onLog = vi.fn();
     const interceptor = new ConsoleInterceptor({ onLog });
     interceptor.install();
     try {
       expect((console.error as unknown as () => unknown)()).toBe('r');
-      const entry = onLog.mock.calls[0][0];
+      const entry = onLog.mock.calls[0]![0];
       expect(entry.stack[0]).not.toMatch(/console-interceptor/);
     } finally {
       interceptor.uninstall();

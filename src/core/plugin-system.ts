@@ -1,4 +1,4 @@
-import { EventEmitter } from './event-emitter';
+import { type EventEmitter } from './event-emitter';
 
 export interface PluginContext {
   inspector: any;
@@ -62,6 +62,7 @@ export class PluginSystem {
       });
     } catch (error) {
       this.installingPlugins.delete(plugin.name);
+      // eslint-disable-next-line preserve-caught-error, @typescript-eslint/restrict-template-expressions -- 1.x message format, no `cause`
       throw new Error(`Failed to install plugin "${plugin.name}": ${error}`);
     }
 
@@ -204,7 +205,7 @@ export abstract class BasePlugin implements Plugin {
   protected onDisable(): void {}
 
   protected get inspector(): any {
-    return this.context?.inspector;
+    return this.context?.inspector as unknown;
   }
 
   protected get events(): EventEmitter {
@@ -215,10 +216,10 @@ export abstract class BasePlugin implements Plugin {
   }
 
   protected get storage(): any {
-    return this.context?.storage;
+    return this.context?.storage as unknown;
   }
 
   protected get config(): any {
-    return this.context?.config;
+    return this.context?.config as unknown;
   }
 }

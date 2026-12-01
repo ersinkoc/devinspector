@@ -24,7 +24,7 @@ export class CircularStorage<T> {
     this.maxSize = options.maxSize;
     this.ttl = options.ttl;
     this.onEvict = options.onEvict;
-    this.buffer = new Array(this.maxSize);
+    this.buffer = new Array<StorageEntry<T> | undefined>(this.maxSize);
   }
 
   push(data: T): string {
@@ -95,7 +95,7 @@ export class CircularStorage<T> {
   }
 
   clear(): void {
-    this.buffer = new Array(this.maxSize);
+    this.buffer = new Array<StorageEntry<T> | undefined>(this.maxSize);
     this.head = 0;
     this.tail = 0;
     this.size = 0;
@@ -143,7 +143,7 @@ export class CircularStorage<T> {
       }
     }
 
-    this.buffer = new Array(this.maxSize);
+    this.buffer = new Array<StorageEntry<T> | undefined>(this.maxSize);
     this.size = validEntries.length;
     this.tail = 0;
     this.head = this.size;

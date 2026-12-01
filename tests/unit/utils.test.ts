@@ -24,7 +24,7 @@ describe('Utils', () => {
       // If substr was used, the ID length would be wrong
       const id = generateId();
       const parts = id.split('-');
-      expect(parts[1].length).toBeGreaterThanOrEqual(9);
+      expect(parts[1]!.length).toBeGreaterThanOrEqual(9);
     });
   });
 
@@ -71,6 +71,7 @@ describe('Utils', () => {
     });
 
     it('should handle non-Error throws in catch block', () => {
+      // eslint-disable-next-line @typescript-eslint/only-throw-error -- covers non-Error throws
       const fn = () => { throw 'string error'; };
       const script = createWorkerScript(fn);
 

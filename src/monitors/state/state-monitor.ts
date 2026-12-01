@@ -1,4 +1,4 @@
-import { DevInspector } from '../../core/inspector';
+import { type DevInspector } from '../../core/inspector';
 
 export class StateMonitor {
   private inspector: DevInspector;

@@ -19,7 +19,7 @@ describe('DevInspector (default export)', () => {
   };
 
   beforeEach(() => {
-    baseFetch = okFetch() as unknown as typeof fetch;
+    baseFetch = okFetch();
     window.fetch = baseFetch;
   });
 
@@ -141,9 +141,9 @@ describe('DevInspector (default export)', () => {
       for (let i = 0; i < 20; i++) window.dispatchEvent(new ErrorEvent('error', { message: `e${i}` }));
       log.mockRestore();
       expect(inspector.getEntries('network')).toHaveLength(10);
-      expect(inspector.getEntries('network')[0].url).toBe('/api/49');
+      expect(inspector.getEntries('network')[0]!.url).toBe('/api/49');
       expect(inspector.getEntries('console')).toHaveLength(5);
-      expect(inspector.getEntries('console')[0].message).toBe('line 49');
+      expect(inspector.getEntries('console')[0]!.message).toBe('line 49');
       expect(inspector.getEntries('errors')).toHaveLength(3);
     });
 
@@ -154,7 +154,7 @@ describe('DevInspector (default export)', () => {
       expect(inspector.getEntries('metrics')).toHaveLength(500);
       console.debug('x'.repeat(50_000));
       debug.mockRestore();
-      expect(inspector.getEntries('console')[0].message.length).toBeLessThan(10_100);
+      expect(inspector.getEntries('console')[0]!.message.length).toBeLessThan(10_100);
     });
   });
 
@@ -162,7 +162,7 @@ describe('DevInspector (default export)', () => {
     it('returns the original Response and records method/URL of Request objects', async () => {
       const response = new Response('body', { status: 201 });
       const original = vi.fn(async () => response);
-      window.fetch = original as unknown as typeof fetch;
+      window.fetch = original;
       const inspector = make();
       const request = new Request('https://app.test/items', { method: 'POST', body: 'x' });
       const init = { headers: { a: 'b' } };
@@ -171,7 +171,7 @@ describe('DevInspector (default export)', () => {
       expect(original).toHaveBeenCalledWith(request, init);
       const [entry] = inspector.getEntries('network');
       expect(entry).toMatchObject({ type: 'fetch', method: 'POST', url: 'https://app.test/items', status: 201 });
-      expect(typeof entry.duration).toBe('number');
+      expect(typeof entry!.duration).toBe('number');
       expect(await result.text()).toBe('body');
     });
 
@@ -187,7 +187,7 @@ describe('DevInspector (default export)', () => {
           controller.enqueue(new TextEncoder().encode('data: 1\n\n'));
         },
       });
-      window.fetch = (async () => new Response(stream, { headers: { 'content-type': 'text/event-stream' } })) as typeof fetch;
+      window.fetch = (async () => new Response(stream, { headers: { 'content-type': 'text/event-stream' } }));
       make();
       const response = await Promise.race([window.fetch('/events'), new Promise<null>(resolve => setTimeout(() => resolve(null), 500))]);
       expect(response).not.toBeNull();
@@ -201,7 +201,7 @@ describe('DevInspector (default export)', () => {
       const failure = new TypeError('Failed to fetch');
       window.fetch = (async () => {
         throw failure;
-      }) as typeof fetch;
+      });
       const inspector = make();
       const errors: unknown[] = [];
       inspector.on('network:error', entry => errors.push(entry));
@@ -216,7 +216,7 @@ describe('DevInspector (default export)', () => {
         // eslint-disable-next-line @typescript-eslint/no-this-alias
         receiver = this;
         return Promise.resolve(new Response('ok'));
-      } as typeof fetch;
+      };
       make();
       await window.fetch('/a');
       expect(receiver).toBe(window);
@@ -338,7 +338,7 @@ describe('DevInspector (default export)', () => {
       const circular: Record<string, unknown> = { n: BigInt(1) };
       circular.self = circular;
       console.debug(circular, new Error('boom'), Symbol('s'), undefined, null);
-      const { message } = inspector.getEntries('console')[0];
+      const { message } = inspector.getEntries('console')[0]!;
       expect(message).toContain('[Circular]');
       expect(message).toContain('"1n"');
       expect(message).toContain('boom');
@@ -357,7 +357,7 @@ describe('DevInspector (default export)', () => {
       window.dispatchEvent(rejection);
       const [second, first] = inspector.getEntries('errors');
       expect(first).toMatchObject({ type: 'JavaScript Error', message: 'kaboom', filename: 'app.js', lineno: 3, colno: 4 });
-      expect(first.stack).toContain('kaboom');
+      expect(first!.stack).toContain('kaboom');
       expect(second).toMatchObject({ type: 'Promise Rejection', message: 'plain reason' });
       expect(onError).toHaveBeenCalledWith(error);
       expect(onError).toHaveBeenCalledTimes(2);
@@ -366,7 +366,7 @@ describe('DevInspector (default export)', () => {
     it('omits stacks when captureStackTraces is false', () => {
       const inspector = make({ captureStackTraces: false });
       window.dispatchEvent(new ErrorEvent('error', { message: 'x', error: new Error('x') }));
-      expect(inspector.getEntries('errors')[0].stack).toBeUndefined();
+      expect(inspector.getEntries('errors')[0]!.stack).toBeUndefined();
     });
 
     it('survives a throwing onError callback', () => {
@@ -414,7 +414,7 @@ describe('DevInspector (default export)', () => {
       const inspector = make();
       const ours = window.fetch;
       const thirdParty = vi.fn((...args: Parameters<typeof fetch>) => ours(...args));
-      window.fetch = thirdParty as unknown as typeof fetch;
+      window.fetch = thirdParty;
       inspector.destroy();
       expect(window.fetch).toBe(thirdParty);
       await window.fetch('/still-works');
@@ -634,7 +634,7 @@ describe('DevInspector (default export)', () => {
       class MyPlugin extends BasePlugin {
         name = 'my-plugin';
         version = '1.0.0';
-        description = 'My custom plugin';
+        override description = 'My custom plugin';
 
         async onInstall() {
           this.events.on('network:request', (request: { url: string }) => seen.push(request.url));
@@ -646,7 +646,7 @@ describe('DevInspector (default export)', () => {
       await window.fetch('/plugin');
       expect(seen).toEqual(['/plugin']);
       expect(configured).toHaveBeenCalledWith(expect.objectContaining({ inspector, events: expect.anything() }));
-      const context = configured.mock.calls[0][0];
+      const context = configured.mock.calls[0]![0];
       expect(context.storage.network[0].url).toBe('/plugin');
       expect(context.storage.console).toEqual([]);
       expect(context.storage.errors).toEqual([]);

@@ -81,6 +81,7 @@ export class FetchInterceptor {
           body = '[Body unavailable - request already used]';
         }
       } else {
+        // eslint-disable-next-line @typescript-eslint/no-base-to-string -- a URL object here
         url = input.toString();
         method = init?.method || 'GET';
         
@@ -94,7 +95,7 @@ export class FetchInterceptor {
               headers[key] = value;
             });
           } else {
-            headers = init.headers as Record<string, string>;
+            headers = init.headers;
           }
         }
         
