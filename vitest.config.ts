@@ -14,10 +14,13 @@ export default defineConfig({
       thresholds: {
         // Baseline before this release was ~7% (default inspector untested). The
         // default inspector is ~95% covered; the legacy tree pulls the total down.
-        lines: 60,
-        functions: 63,
-        branches: 72,
-        statements: 60,
+        // Re-based for vitest 4, whose AST-aware v8 coverage counts every branch
+        // of unexecuted code: the same tests measured 63/66/76/63 under vitest 3
+        // and 59.97/61.69/47.63/59 under vitest 4 (lines/functions/branches/statements).
+        lines: 59,
+        functions: 61,
+        branches: 47,
+        statements: 58,
       },
     },
   },
