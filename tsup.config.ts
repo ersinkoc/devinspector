@@ -7,6 +7,9 @@ export default defineConfig({
   sourcemap: true,
   clean: true,
   target: 'es2018',
-  platform: 'browser',
+  // 'neutral', not 'browser': esbuild's browser platform replaces
+  // process.env.NODE_ENV with "development", which kept the inspector enabled
+  // in consumers' production builds (src/core/env.ts reads it at runtime).
+  platform: 'neutral',
   outDir: 'dist',
 });

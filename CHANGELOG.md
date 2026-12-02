@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-02
+
+### Fixed
+- The ESM and CommonJS builds (`dist/index.js`, `dist/index.cjs`) had `process.env.NODE_ENV` replaced with `"development"` at build time, so the `enabled` default ignored the consumer's `NODE_ENV` and the inspector stayed on in production builds. The builds read `process.env.NODE_ENV` again (bundlers replace it as usual); the UMD builds were not affected.
+
 ## [1.4.0] - 2026-12-02
 
 ### Fixed
