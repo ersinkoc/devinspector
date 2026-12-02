@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-02
+
 ### Fixed
 - The `./dist/devinspector.umd.js` and `./dist/devinspector.umd.min.js` export subpaths
   were UMD (CommonJS-style) files in a `"type": "module"` package, so Node and
