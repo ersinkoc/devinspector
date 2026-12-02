@@ -62,7 +62,16 @@ export class WebSocketMonitor {
       url: string | URL,
       protocols?: string | string[]
     ): WebSocket {
-      const ws = new OriginalWebSocket(url, protocols) as ExtendedWebSocket;
+      // Construct with the caller's new.target so `class X extends WebSocket` keeps
+      // X's prototype; argument handling stays with the native constructor.
+      const args: unknown[] = protocols === undefined ? [url] : [url, protocols];
+      const ws = Reflect.construct(
+        OriginalWebSocket,
+        args,
+        new.target ?? OriginalWebSocket
+      ) as ExtendedWebSocket;
+      // Uninstalled but still wrapped by someone else: pass straight through.
+      if (self.installed !== MonitoredWebSocket) return ws;
       const connectionId = generateId();
 
       ws._devinspectorId = connectionId;

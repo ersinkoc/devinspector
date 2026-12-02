@@ -113,6 +113,16 @@ interface Patch {
   replacement: unknown;
 }
 
+interface XhrState {
+  method: string;
+  url: string;
+  entry?: InspectorNetworkEntry;
+  start?: number;
+  failure?: string;
+  /** Closes the entry of the request in flight when open() terminates it. */
+  terminate?: () => void;
+}
+
 const CONSOLE_METHODS: ConsoleMethod[] = ['log', 'info', 'warn', 'error', 'debug'];
 const MAX_MESSAGE_LENGTH = 10_000;
 const MAX_METRIC_ENTRIES = 500;
@@ -299,10 +309,7 @@ export class EnhancedDevInspector {
   private cleanups: (() => void)[] = [];
   private rafId: number | null = null;
   private readonly marks = new Map<string, number>();
-  private readonly xhrState = new WeakMap<
-    XMLHttpRequest,
-    { method: string; url: string; entry?: InspectorNetworkEntry; start?: number; failure?: string }
-  >();
+  private readonly xhrState = new WeakMap<XMLHttpRequest, XhrState>();
 
   constructor(config: DevInspectorConfig = {}) {
     this.config = EnhancedDevInspector.resolveConfig(config ?? {});
@@ -856,13 +863,16 @@ export class EnhancedDevInspector {
     // Patch the prototype rather than replacing the constructor, so
     // `instanceof XMLHttpRequest` and constants such as XMLHttpRequest.DONE keep working.
     const open = function (this: XMLHttpRequest, ...args: unknown[]) {
+      const result = Reflect.apply(originalOpen, this, args) as unknown;
       if (!self.destroyed) {
+        // open() on a request in flight terminates it without abort/loadend events.
+        self.xhrState.get(this)?.terminate?.();
         self.xhrState.set(this, {
           method: typeof args[0] === 'string' ? args[0].toUpperCase() : 'GET',
           url: requestUrl(args[1]),
         });
       }
-      return Reflect.apply(originalOpen, this, args) as unknown;
+      return result;
     };
 
     const send = function (this: XMLHttpRequest, ...args: unknown[]) {
@@ -883,17 +893,13 @@ export class EnhancedDevInspector {
     this.patch(proto, 'send', send);
   }
 
-  private trackXhr(
-    xhr: XMLHttpRequest,
-    state: {
-      method: string;
-      url: string;
-      entry?: InspectorNetworkEntry;
-      start?: number;
-      failure?: string;
-    }
-  ): (error: unknown) => void {
-    const previous = { entry: state.entry, start: state.start, failure: state.failure };
+  private trackXhr(xhr: XMLHttpRequest, state: XhrState): (error: unknown) => void {
+    const previous = {
+      entry: state.entry,
+      start: state.start,
+      failure: state.failure,
+      terminate: state.terminate,
+    };
     let settled = false;
     const entry: InspectorNetworkEntry = {
       id: nextId(),
@@ -938,6 +944,14 @@ export class EnhancedDevInspector {
     xhr.addEventListener('abort', onAbort);
     xhr.addEventListener('timeout', onTimeout);
     xhr.addEventListener('loadend', onLoadEnd);
+    state.terminate = () => {
+      detach();
+      if (settled || this.destroyed) return;
+      settled = true;
+      this.capture(() =>
+        this.finishNetworkEntry(entry, 'error', performance.now() - startedAt, 'Request aborted')
+      );
+    };
     this.addNetworkEntry(entry);
     // Called when send() throws: the request already in flight (if any) keeps its
     // own entry, and this attempt is recorded as failed.

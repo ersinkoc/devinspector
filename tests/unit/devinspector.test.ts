@@ -352,6 +352,49 @@ describe('DevInspector (default export)', () => {
     });
   });
 
+  describe('XMLHttpRequest re-open()', () => {
+    /** Spec behaviour: open() on a request in flight terminates it without abort/loadend events. */
+    class SpecXHR extends EventTarget {
+      static readonly DONE = 4;
+      readyState = 0;
+      status = 0;
+      private inFlight = false;
+      open(_method: string, _url: string) {
+        this.inFlight = false;
+        this.readyState = 1;
+        this.status = 0;
+      }
+      send() {
+        this.inFlight = true;
+      }
+      complete(status: number) {
+        if (!this.inFlight) return;
+        this.inFlight = false;
+        this.readyState = 4;
+        this.status = status;
+        this.dispatchEvent(new Event('load'));
+        this.dispatchEvent(new Event('loadend'));
+      }
+    }
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('closes the entry of the request that open() terminated', () => {
+      vi.stubGlobal('XMLHttpRequest', SpecXHR);
+      const inspector = make();
+      const byUrl = (url: string) => inspector.getEntries('network').find((e) => e.url === url);
+      const xhr = new XMLHttpRequest() as unknown as SpecXHR;
+      xhr.open('GET', '/first');
+      xhr.send();
+      xhr.open('GET', '/second');
+      expect(byUrl('/first')).toMatchObject({ status: 'error', error: 'Request aborted' });
+      xhr.send();
+      xhr.complete(201);
+      expect(byUrl('/first')).toMatchObject({ status: 'error', error: 'Request aborted' });
+      expect(byUrl('/second')).toMatchObject({ status: 201 });
+    });
+  });
+
   describe('console interception', () => {
     it('calls the original with the same receiver/arguments and passes through its result', () => {
       const original = vi.fn(() => 'result');

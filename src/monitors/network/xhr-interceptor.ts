@@ -68,6 +68,8 @@ export class XHRInterceptor {
       this: ExtendedXMLHttpRequest,
       body?: Document | XMLHttpRequestBodyInit | null
     ): void {
+      // Uninstalled but still wrapped by someone else: pass straight through.
+      if (!self.installed) return self.originalSend.apply(this, [body] as any);
       this._devinspectorStartTime = performance.now();
       this._devinspectorRequestBody = self.sanitizeBody(body);
 

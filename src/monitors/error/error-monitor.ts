@@ -15,6 +15,14 @@ export class ErrorMonitor {
     unhandledrejection: null,
   };
 
+  private installedHandlers: {
+    error: OnErrorEventHandler | null;
+    unhandledrejection: ((event: PromiseRejectionEvent) => any) | null;
+  } = {
+    error: null,
+    unhandledrejection: null,
+  };
+
   constructor(inspector: DevInspector) {
     this.inspector = inspector;
     // eslint-disable-next-line @typescript-eslint/no-misused-promises -- 1.x behaviour: the tracker does not await the handler
@@ -74,15 +82,23 @@ export class ErrorMonitor {
       return true; // Prevent default browser error handling
     };
 
+    this.installedHandlers = {
+      error: window.onerror,
+      unhandledrejection: window.onunhandledrejection,
+    };
+
     // Also use addEventListener for better coverage
     window.addEventListener('error', this.handleErrorEvent);
     window.addEventListener('unhandledrejection', this.handleRejectionEvent);
   }
 
   private uninstallErrorHandlers(): void {
-    // Restore original handlers
-    window.onerror = this.originalHandlers.error;
-    window.onunhandledrejection = this.originalHandlers.unhandledrejection;
+    // Restore the original handlers, unless someone has replaced ours since.
+    if (window.onerror === this.installedHandlers.error)
+      window.onerror = this.originalHandlers.error;
+    if (window.onunhandledrejection === this.installedHandlers.unhandledrejection)
+      window.onunhandledrejection = this.originalHandlers.unhandledrejection;
+    this.installedHandlers = { error: null, unhandledrejection: null };
 
     // Remove event listeners
     window.removeEventListener('error', this.handleErrorEvent);

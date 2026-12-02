@@ -4,6 +4,8 @@ import { WebSocketMonitor } from '../../src/monitors/network/websocket-monitor';
 import { XHRInterceptor } from '../../src/monitors/network/xhr-interceptor';
 import { ConsoleInterceptor } from '../../src/monitors/console/console-interceptor';
 import { MainPanel } from '../../src/ui/components/main-panel';
+import { ErrorMonitor } from '../../src/monitors/error/error-monitor';
+import { ErrorTracker, type ErrorInfo } from '../../src/monitors/error/error-tracker';
 
 const wait = (ms = 0) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -157,6 +159,74 @@ describe('legacy OriginalDevInspector', () => {
     for (let i = 0; i < 20; i++) await window.fetch(`/r${i}`);
     expect(inspector.getMonitor('network').getEntries()).toHaveLength(5);
   });
+
+  it('records WebSocket connections and stops after destroy(), across instances', async () => {
+    const wsBefore = window.WebSocket;
+    for (let round = 0; round < 2; round++) {
+      const inspector = await started();
+      expect(window.WebSocket).not.toBe(wsBefore);
+      const ws = new window.WebSocket(`ws://example.test/${round}`);
+      expect(ws).toBeInstanceOf(wsBefore);
+      const sockets = () =>
+        inspector
+          .getStorage('network')
+          .getAll()
+          .filter((entry: { type: string }) => entry.type === 'websocket');
+      expect(sockets()).toHaveLength(1);
+      inspector.destroy();
+      expect(window.WebSocket).toBe(wsBefore);
+      new window.WebSocket('ws://example.test/after');
+      expect(sockets()).toHaveLength(1);
+    }
+  });
+
+  it('destroy() removes its UI, styles, timers and listeners', async () => {
+    const setInterval = vi.spyOn(window, 'setInterval');
+    const clearInterval = vi.spyOn(window, 'clearInterval');
+    const inspector = await started();
+    inspector.show();
+    expect(document.querySelector('.devinspector')).not.toBeNull();
+    expect(document.head.querySelector('style')).not.toBeNull();
+    const intervals = setInterval.mock.results.map((result) => result.value as number);
+    const errorsBefore = inspector.getStorage('error').getSize();
+    inspector.destroy();
+    expect(document.body.children).toHaveLength(0);
+    expect(document.head.querySelector('style')).toBeNull();
+    for (const id of intervals) expect(clearInterval).toHaveBeenCalledWith(id);
+    const report = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    window.dispatchEvent(new ErrorEvent('error', { message: 'after destroy' }));
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'd', ctrlKey: true, shiftKey: true })
+    );
+    expect(inspector.getStorage('error').getSize()).toBe(errorsBefore);
+    expect(report).not.toHaveBeenCalled();
+    expect(document.body.children).toHaveLength(0);
+  });
+
+  it('restores window.onerror on destroy() but keeps a handler set by the app since', async () => {
+    const report = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const previous = () => false;
+    window.onerror = previous;
+    try {
+      let inspector = await started();
+      expect(window.onerror).not.toBe(previous);
+      window.dispatchEvent(new ErrorEvent('error', { message: 'captured', error: new Error('x') }));
+      await wait(0);
+      expect(inspector.getStorage('error').getSize()).toBeGreaterThan(0);
+      inspector.destroy();
+      expect(window.onerror).toBe(previous);
+
+      inspector = await started();
+      const app = () => false;
+      window.onerror = app;
+      inspector.destroy();
+      expect(window.onerror).toBe(app);
+    } finally {
+      window.onerror = null;
+      window.onunhandledrejection = null;
+      report.mockRestore();
+    }
+  });
 });
 
 describe('legacy FetchInterceptor', () => {
@@ -222,6 +292,52 @@ describe('legacy FetchInterceptor', () => {
     window.fetch = base;
   });
 
+  it('calls the real fetch at once for a streaming Request body', async () => {
+    const calls: string[] = [];
+    window.fetch = async (input: RequestInfo | URL) => {
+      calls.push((input as Request).url);
+      return new Response('ok');
+    };
+    const onRequest = vi.fn();
+    const onResponse = vi.fn();
+    const interceptor = new FetchInterceptor({ onRequest, onResponse });
+    interceptor.install();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let step = 0;
+    const body = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        if (step++ === 0) controller.enqueue(new TextEncoder().encode('chunk-1\n'));
+        else {
+          await gate;
+          controller.close();
+        }
+      },
+    });
+    try {
+      const pending = window.fetch(
+        new Request('https://app.test/upload', {
+          method: 'POST',
+          body,
+          headers: { 'content-type': 'text/plain' },
+          duplex: 'half',
+        } as RequestInit)
+      );
+      expect(calls).toEqual(['https://app.test/upload']);
+      expect(await (await pending).text()).toBe('ok');
+      expect(onRequest).not.toHaveBeenCalled(); // preview waits for the stream, the page does not
+      release();
+      await vi.waitFor(() => expect(onResponse).toHaveBeenCalled());
+      expect(onRequest).toHaveBeenCalledWith(expect.objectContaining({ body: 'chunk-1\n' }));
+      expect(onRequest.mock.invocationCallOrder[0]).toBeLessThan(
+        onResponse.mock.invocationCallOrder[0]!
+      );
+    } finally {
+      release();
+      interceptor.uninstall();
+    }
+  });
+
   it('reads Request bodies from a clone', async () => {
     const original = vi.fn(
       async (input: RequestInfo | URL) => new Response(await (input as Request).text())
@@ -239,8 +355,10 @@ describe('legacy FetchInterceptor', () => {
         })
       );
       expect(await response.text()).toBe('hello');
-      expect(onRequest).toHaveBeenCalledWith(
-        expect.objectContaining({ method: 'POST', body: 'hello' })
+      await vi.waitFor(() =>
+        expect(onRequest).toHaveBeenCalledWith(
+          expect.objectContaining({ method: 'POST', body: 'hello' })
+        )
       );
     } finally {
       interceptor.uninstall();
@@ -267,6 +385,72 @@ describe('legacy WebSocketMonitor / XHRInterceptor / ConsoleInterceptor', () => 
     expect(monitor.getActiveConnections()).toHaveLength(0);
     monitor.uninstall();
     expect(window.WebSocket).toBe(Native);
+  });
+
+  it('WebSocketMonitor keeps subclasses intact', () => {
+    const Native = fakeWebSocketClass();
+    window.WebSocket = Native;
+    const onConnection = vi.fn();
+    const monitor = new WebSocketMonitor({ onConnection });
+    monitor.install();
+    try {
+      class Reconnecting extends window.WebSocket {
+        hello() {
+          return 'hi';
+        }
+      }
+      const ws = new Reconnecting('ws://example.test/sub');
+      expect(ws).toBeInstanceOf(Reconnecting);
+      expect(ws).toBeInstanceOf(Native);
+      expect(ws.hello()).toBe('hi');
+      expect(onConnection).toHaveBeenCalledWith(
+        expect.objectContaining({ url: 'ws://example.test/sub' })
+      );
+    } finally {
+      monitor.uninstall();
+    }
+  });
+
+  it('uninstalled wrappers that someone else wrapped stop reporting', async () => {
+    const Native = fakeWebSocketClass();
+    window.WebSocket = Native;
+    window.fetch = async () => new Response('ok');
+    const open = XMLHttpRequest.prototype.open;
+    const send = XMLHttpRequest.prototype.send;
+    const onConnection = vi.fn();
+    const onRequest = vi.fn();
+    const first = new WebSocketMonitor({ onConnection });
+    const second = new WebSocketMonitor({ onConnection });
+    const fetchInterceptor = new FetchInterceptor({ onRequest });
+    const xhrInterceptor = new XHRInterceptor({ onRequest });
+    first.install();
+    second.install();
+    fetchInterceptor.install();
+    xhrInterceptor.install();
+    const ourFetch = window.fetch;
+    window.fetch = (...args: Parameters<typeof fetch>) => ourFetch(...args);
+    const ourSend = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.send = function (this: XMLHttpRequest, ...args: unknown[]) {
+      return (ourSend as (...a: unknown[]) => void).apply(this, args);
+    };
+    try {
+      first.uninstall(); // still wrapped by `second`
+      fetchInterceptor.uninstall();
+      xhrInterceptor.uninstall();
+      new window.WebSocket('ws://example.test/a');
+      expect(onConnection).toHaveBeenCalledTimes(1); // `second` only
+      second.uninstall();
+      new window.WebSocket('ws://example.test/b');
+      expect(onConnection).toHaveBeenCalledTimes(1);
+      expect(await (await window.fetch('/x')).text()).toBe('ok');
+      const xhr = new XMLHttpRequest();
+      xhr.open('GET', 'data:text/plain,a');
+      xhr.send();
+      expect(onRequest).not.toHaveBeenCalled();
+    } finally {
+      XMLHttpRequest.prototype.open = open;
+      XMLHttpRequest.prototype.send = send;
+    }
   });
 
   it('XHRInterceptor restores only methods it still owns', () => {
@@ -297,6 +481,69 @@ describe('legacy WebSocketMonitor / XHRInterceptor / ConsoleInterceptor', () => 
       interceptor.uninstall();
       console.error = saved;
     }
+  });
+});
+
+describe('legacy ErrorMonitor / ErrorTracker', () => {
+  const fakeInspector = {
+    getStorage: () => ({ push() {}, clear() {} }),
+    getEvents: () => ({ emit() {} }),
+    getConfig: () => ({ enabled: false }),
+  } as never;
+
+  afterEach(() => {
+    window.onerror = null;
+    window.onunhandledrejection = null;
+  });
+
+  it('stop() restores only the handlers it still owns and removes its listeners', () => {
+    const monitor = new ErrorMonitor(fakeInspector);
+    const track = vi.spyOn(
+      (monitor as unknown as { errorTracker: ErrorTracker }).errorTracker,
+      'trackError'
+    );
+    monitor.start();
+    const app = () => false;
+    window.onunhandledrejection = app;
+    window.dispatchEvent(new ErrorEvent('error', { message: 'while running' }));
+    const calls = track.mock.calls.length;
+    expect(calls).toBeGreaterThan(0);
+    monitor.stop();
+    expect(window.onerror).toBeNull();
+    expect(window.onunhandledrejection).toBe(app);
+    window.dispatchEvent(new ErrorEvent('error', { message: 'after stop' }));
+    expect(track).toHaveBeenCalledTimes(calls);
+  });
+
+  it('groups, de-duplicates and ignores errors', () => {
+    const seen: ErrorInfo[] = [];
+    const tracker = new ErrorTracker((info) => seen.push(info));
+    const error = new Error('Request 42 failed');
+    tracker.trackError(error);
+    tracker.trackError(error); // same object: tracked once
+    tracker.trackError(new Error('Request 43 failed')); // same group after normalisation
+    tracker.trackError(new Error('ResizeObserver loop limit exceeded')); // ignored by default
+    tracker.addIgnorePattern(/^noise/);
+    tracker.trackError(new Error('noise here'));
+    tracker.trackError(
+      new ErrorEvent('error', { message: 'from ext', filename: 'chrome-extension://x/a.js' })
+    );
+    tracker.trackError(
+      new ErrorEvent('error', { message: 'Event error', filename: 'app.js', lineno: 3 })
+    );
+    expect(seen.map((info) => info.message)).toEqual([
+      'Request 42 failed',
+      'Request 43 failed',
+      'Event error',
+    ]);
+    expect(seen[0]!.groupId).toBe(seen[1]!.groupId);
+    expect(seen[2]).toMatchObject({ source: 'app.js', lineno: 3 });
+    const stats = tracker.getErrorStats();
+    expect(stats).toMatchObject({ totalErrors: 3, totalGroups: 2 });
+    expect(tracker.getGroup(seen[0]!.groupId!)?.count).toBe(2);
+    expect(tracker.getGroups()).toHaveLength(2);
+    tracker.clearGroups();
+    expect(tracker.getGroups()).toEqual([]);
   });
 });
 

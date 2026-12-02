@@ -60,6 +60,9 @@ export class FetchInterceptor {
       input: RequestInfo | URL,
       init?: RequestInit
     ): Promise<Response> {
+      // Uninstalled but still wrapped by someone else: pass straight through.
+      if (self.installed !== instrumented)
+        return self.originalFetch.apply(this ?? window, [input, init]);
       const id = generateId();
       const startTime = performance.now();
 
@@ -67,6 +70,9 @@ export class FetchInterceptor {
       let method: string;
       let headers: Record<string, string> = {};
       let body: any;
+      let bodyPreview: Promise<any> | undefined;
+      let stopPreview!: () => void;
+      const previewStopped = new Promise<void>((resolve) => (stopPreview = resolve));
 
       if (typeof Request !== 'undefined' && input instanceof Request) {
         url = input.url;
@@ -74,12 +80,10 @@ export class FetchInterceptor {
         input.headers.forEach((value, key) => {
           headers[key] = value;
         });
-        // Try to extract body, but handle cases where request is locked/used
-        try {
-          body = await self.extractBody(input);
-        } catch (e) {
-          body = '[Body unavailable - request already used]';
-        }
+        // The clone is taken synchronously (before the real fetch reads the body);
+        // the preview is read from it in the background, so the real fetch starts
+        // at once even for a streaming upload whose next chunk is not ready yet.
+        bodyPreview = self.extractBody(input, previewStopped);
       } else {
         // eslint-disable-next-line @typescript-eslint/no-base-to-string -- a URL object here
         url = input.toString();
@@ -102,32 +106,50 @@ export class FetchInterceptor {
         body = init?.body;
       }
 
-      const request: NetworkRequest = {
-        id,
-        method,
-        url,
-        headers,
-        body: self.sanitizeBody(body),
-        timestamp: Date.now(),
-        type: 'fetch',
-      };
+      let pending: Promise<Response>;
+      try {
+        pending = Promise.resolve(self.originalFetch.apply(this ?? window, [input, init]));
+      } catch (error) {
+        pending = Promise.reject(error);
+      }
 
-      self.requestMap.set(id, request);
-      self.handlers.onRequest?.(request);
+      // onRequest fires once the body preview is ready; response and error reports
+      // are queued behind it so handlers always see the request first.
+      const requestReported = (async () => {
+        if (bodyPreview) body = await bodyPreview;
+        const request: NetworkRequest = {
+          id,
+          method,
+          url,
+          headers,
+          body: self.sanitizeBody(body),
+          timestamp: Date.now(),
+          type: 'fetch',
+        };
+        self.requestMap.set(id, request);
+        self.handlers.onRequest?.(request);
+      })().catch(() => undefined);
 
       let response: Response;
       try {
-        response = await self.originalFetch.apply(this ?? window, [input, init]);
+        response = await pending;
       } catch (error: any) {
-        const networkError: NetworkError = {
-          id,
-          message: error?.message || 'Network request failed',
-          stack: error?.stack,
-          timestamp: Date.now(),
-        };
-
-        self.handlers.onError?.(networkError);
-        self.requestMap.delete(id);
+        // The body will not be sent any more: stop reading its preview.
+        stopPreview();
+        void requestReported.then(() => {
+          const networkError: NetworkError = {
+            id,
+            message: error?.message || 'Network request failed',
+            stack: error?.stack,
+            timestamp: Date.now(),
+          };
+          try {
+            self.handlers.onError?.(networkError);
+          } catch {
+            // A failing handler must not replace the page's own error.
+          }
+          self.requestMap.delete(id);
+        });
 
         throw error;
       }
@@ -136,14 +158,19 @@ export class FetchInterceptor {
       // a clone in the background (capped), so streaming responses (SSE, long
       // polling, large downloads) are never held back by the inspector.
       const duration = performance.now() - startTime;
-      void self.reportResponse(id, response, duration);
+      void self.reportResponse(id, response, duration, requestReported);
       return response;
     } as typeof fetch;
     this.installed = instrumented;
     window.fetch = instrumented;
   }
 
-  private async reportResponse(id: string, response: Response, duration: number): Promise<void> {
+  private async reportResponse(
+    id: string,
+    response: Response,
+    duration: number,
+    after: Promise<void>
+  ): Promise<void> {
     try {
       const responseHeaders: Record<string, string> = {};
       response.headers.forEach((value, key) => {
@@ -159,6 +186,7 @@ export class FetchInterceptor {
         responseBody = '[Unable to read response]';
       }
 
+      await after;
       this.handlers.onResponse?.({
         id,
         status: response.status,
@@ -185,23 +213,30 @@ export class FetchInterceptor {
     this.requestMap.clear();
   }
 
-  private async extractBody(request: Request): Promise<any> {
+  /**
+   * Previews a Request body. Everything up to the clone runs synchronously, so
+   * call it before the real fetch takes the body. Only previewable bodies are
+   * cloned (an unread clone would buffer the whole upload).
+   */
+  private async extractBody(request: Request, stop: Promise<void>): Promise<any> {
     try {
-      const contentType = request.headers.get('content-type') || '';
-
       if (request.bodyUsed) {
         return '[Body already read]';
       }
+      if (!request.body) {
+        return undefined;
+      }
 
-      const cloned = request.clone();
-
-      if (contentType.includes('application/json')) {
-        return await this.readPreview(cloned, true);
-      } else if (contentType.includes('text/')) {
-        return await this.readPreview(cloned, false);
-      } else if (contentType.includes('application/x-www-form-urlencoded')) {
-        return await this.readPreview(cloned, false);
-      } else if (contentType.includes('multipart/form-data')) {
+      const contentType = request.headers.get('content-type') || '';
+      const asJson = contentType.includes('application/json');
+      if (
+        asJson ||
+        contentType.includes('text/') ||
+        contentType.includes('application/x-www-form-urlencoded')
+      ) {
+        return await this.readPreview(request.clone(), asJson, stop);
+      }
+      if (contentType.includes('multipart/form-data')) {
         return '[FormData]';
       }
 
@@ -213,7 +248,8 @@ export class FetchInterceptor {
 
   /** Reads at most MAX_BODY_PREVIEW bytes from a cloned body, then cancels the clone. */
   private async readCapped(
-    body: Response | Request
+    body: Response | Request,
+    stop?: Promise<void>
   ): Promise<{ text: string; truncated: boolean }> {
     const stream = body.body;
     if (!stream || typeof stream.getReader !== 'function') {
@@ -228,7 +264,11 @@ export class FetchInterceptor {
     let received = 0;
     try {
       for (;;) {
-        const { done, value } = await reader.read();
+        const next = await (stop
+          ? Promise.race([reader.read(), stop.then(() => null)])
+          : reader.read());
+        if (!next) return { text: text + decoder.decode(), truncated: true };
+        const { done, value } = next;
         if (done) return { text: text + decoder.decode(), truncated: false };
         received += value.byteLength;
         text += decoder.decode(value, { stream: true });
@@ -240,8 +280,12 @@ export class FetchInterceptor {
     }
   }
 
-  private async readPreview(body: Response | Request, asJson: boolean): Promise<any> {
-    const { text, truncated } = await this.readCapped(body);
+  private async readPreview(
+    body: Response | Request,
+    asJson: boolean,
+    stop?: Promise<void>
+  ): Promise<any> {
+    const { text, truncated } = await this.readCapped(body, stop);
     if (truncated) return `${text}... [truncated]`;
     if (asJson) {
       try {
