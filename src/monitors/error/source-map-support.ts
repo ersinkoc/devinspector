@@ -28,7 +28,7 @@ export class SourceMapSupport {
     if (!this.enabled) return stack;
 
     const enhancedStack: string[] = [];
-    
+
     for (const frame of stack) {
       const enhanced = await this.enhanceStackFrame(frame);
       enhancedStack.push(enhanced);
@@ -40,10 +40,16 @@ export class SourceMapSupport {
   private async enhanceStackFrame(frame: string): Promise<string> {
     // Parse the stack frame
     const match = frame.match(/at\s+(?:(.+?)\s+\()?(.+?):(\d+):(\d+)\)?$/);
-    
+
     if (!match) return frame;
 
-    const [, functionName, fileUrl, line, column] = match as unknown as [string, string | undefined, string, string, string];
+    const [, functionName, fileUrl, line, column] = match as unknown as [
+      string,
+      string | undefined,
+      string,
+      string,
+      string,
+    ];
     const lineNumber = parseInt(line, 10);
     const columnNumber = parseInt(column, 10);
 
@@ -57,11 +63,7 @@ export class SourceMapSupport {
       if (!sourceMap) return frame;
 
       // Get original position
-      const originalPosition = this.getOriginalPosition(
-        sourceMap,
-        lineNumber,
-        columnNumber
-      );
+      const originalPosition = this.getOriginalPosition(sourceMap, lineNumber, columnNumber);
 
       if (originalPosition) {
         const functionPart = functionName ? `${functionName} ` : '';
@@ -91,19 +93,19 @@ export class SourceMapSupport {
       const response = await fetch(fileUrl, {
         method: 'GET',
         mode: 'cors',
-        credentials: 'omit'
+        credentials: 'omit',
       });
 
       if (!response.ok) return null;
 
       const text = await response.text();
       const lastLines = text.split('\n').slice(-5).join('\n');
-      
+
       const match = lastLines.match(this.sourceMapUrlRegex);
       if (!match) return null;
 
       const sourceMapUrl = match[1]!;
-      
+
       // Handle relative URLs
       if (sourceMapUrl.startsWith('data:')) {
         return sourceMapUrl;
@@ -134,7 +136,7 @@ export class SourceMapSupport {
         const response = await fetch(sourceMapUrl, {
           method: 'GET',
           mode: 'cors',
-          credentials: 'omit'
+          credentials: 'omit',
         });
 
         if (!response.ok) return null;
@@ -142,11 +144,11 @@ export class SourceMapSupport {
       }
 
       const sourceMap = JSON.parse(sourceMapData);
-      
+
       // Cache it
       this.cache[fileUrl] = {
         sourceMapUrl,
-        sourceMap
+        sourceMap,
       };
 
       return sourceMap;
@@ -162,7 +164,7 @@ export class SourceMapSupport {
   ): SourceMapPosition | null {
     // This is a simplified source map lookup
     // In a real implementation, you'd use a proper source map library
-    
+
     if (!sourceMap.mappings || !sourceMap.sources) {
       return null;
     }
@@ -173,7 +175,7 @@ export class SourceMapSupport {
       source: sourceMap.sources[0] || 'unknown',
       line: line,
       column: column,
-      name: sourceMap.names?.[0]
+      name: sourceMap.names?.[0],
     };
   }
 

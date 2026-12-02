@@ -55,14 +55,14 @@ export class FetchInterceptor {
 
     if (this.installed || typeof this.originalFetch !== 'function') return;
 
-    const instrumented = async function(
+    const instrumented = async function (
       this: unknown,
       input: RequestInfo | URL,
       init?: RequestInit
     ): Promise<Response> {
       const id = generateId();
       const startTime = performance.now();
-      
+
       let url: string;
       let method: string;
       let headers: Record<string, string> = {};
@@ -84,7 +84,7 @@ export class FetchInterceptor {
         // eslint-disable-next-line @typescript-eslint/no-base-to-string -- a URL object here
         url = input.toString();
         method = init?.method || 'GET';
-        
+
         if (init?.headers) {
           if (init.headers instanceof Headers) {
             init.headers.forEach((value, key) => {
@@ -98,7 +98,7 @@ export class FetchInterceptor {
             headers = init.headers;
           }
         }
-        
+
         body = init?.body;
       }
 
@@ -109,7 +109,7 @@ export class FetchInterceptor {
         headers,
         body: self.sanitizeBody(body),
         timestamp: Date.now(),
-        type: 'fetch'
+        type: 'fetch',
       };
 
       self.requestMap.set(id, request);
@@ -123,7 +123,7 @@ export class FetchInterceptor {
           id,
           message: error?.message || 'Network request failed',
           stack: error?.stack,
-          timestamp: Date.now()
+          timestamp: Date.now(),
         };
 
         self.handlers.onError?.(networkError);
@@ -152,7 +152,9 @@ export class FetchInterceptor {
 
       let responseBody: any;
       try {
-        responseBody = response.bodyUsed ? '[Body already read]' : await this.extractResponseBody(response.clone());
+        responseBody = response.bodyUsed
+          ? '[Body already read]'
+          : await this.extractResponseBody(response.clone());
       } catch {
         responseBody = '[Unable to read response]';
       }
@@ -166,7 +168,7 @@ export class FetchInterceptor {
         size: this.calculateSize(responseBody, responseHeaders),
         duration,
         timestamp: Date.now(),
-        fromCache: this.isFromCache(response, duration)
+        fromCache: this.isFromCache(response, duration),
       });
     } catch {
       // A failing handler must not surface as an unhandled rejection in the page.
@@ -186,13 +188,13 @@ export class FetchInterceptor {
   private async extractBody(request: Request): Promise<any> {
     try {
       const contentType = request.headers.get('content-type') || '';
-      
+
       if (request.bodyUsed) {
         return '[Body already read]';
       }
 
       const cloned = request.clone();
-      
+
       if (contentType.includes('application/json')) {
         return await this.readPreview(cloned, true);
       } else if (contentType.includes('text/')) {
@@ -202,7 +204,7 @@ export class FetchInterceptor {
       } else if (contentType.includes('multipart/form-data')) {
         return '[FormData]';
       }
-      
+
       return '[Binary data]';
     } catch (error) {
       return '[Unable to read body]';
@@ -210,11 +212,15 @@ export class FetchInterceptor {
   }
 
   /** Reads at most MAX_BODY_PREVIEW bytes from a cloned body, then cancels the clone. */
-  private async readCapped(body: Response | Request): Promise<{ text: string; truncated: boolean }> {
+  private async readCapped(
+    body: Response | Request
+  ): Promise<{ text: string; truncated: boolean }> {
     const stream = body.body;
     if (!stream || typeof stream.getReader !== 'function') {
       const text = await body.text();
-      return text.length > MAX_BODY_PREVIEW ? { text: text.slice(0, MAX_BODY_PREVIEW), truncated: true } : { text, truncated: false };
+      return text.length > MAX_BODY_PREVIEW
+        ? { text: text.slice(0, MAX_BODY_PREVIEW), truncated: true }
+        : { text, truncated: false };
     }
     const reader = stream.getReader();
     const decoder = new TextDecoder();
@@ -226,7 +232,8 @@ export class FetchInterceptor {
         if (done) return { text: text + decoder.decode(), truncated: false };
         received += value.byteLength;
         text += decoder.decode(value, { stream: true });
-        if (received >= MAX_BODY_PREVIEW) return { text: text.slice(0, MAX_BODY_PREVIEW), truncated: true };
+        if (received >= MAX_BODY_PREVIEW)
+          return { text: text.slice(0, MAX_BODY_PREVIEW), truncated: true };
       }
     } finally {
       reader.cancel().catch(() => undefined);
@@ -265,7 +272,7 @@ export class FetchInterceptor {
       } else if (contentType.includes('audio/')) {
         return '[Audio data]';
       }
-      
+
       const length = response.headers.get('content-length');
       response.body?.cancel().catch(() => undefined);
       return length ? `[Binary data: ${length} bytes]` : '[Binary data]';
@@ -276,11 +283,11 @@ export class FetchInterceptor {
 
   private sanitizeBody(body: any): any {
     if (!body) return undefined;
-    
+
     if (typeof body === 'string') {
       return body.length > 10000 ? body.substring(0, 10000) + '...' : body;
     }
-    
+
     if (body instanceof FormData) {
       const entries: Record<string, any> = {};
       body.forEach((value, key) => {
@@ -292,19 +299,19 @@ export class FetchInterceptor {
       });
       return { type: 'FormData', entries };
     }
-    
+
     if (body instanceof ArrayBuffer) {
       return `[ArrayBuffer: ${body.byteLength} bytes]`;
     }
-    
+
     if (body instanceof Blob) {
       return `[Blob: ${body.size} bytes, type: ${body.type}]`;
     }
-    
+
     if (body instanceof URLSearchParams) {
       return body.toString();
     }
-    
+
     return body;
   }
 
@@ -313,11 +320,11 @@ export class FetchInterceptor {
     if (contentLength) {
       return parseInt(contentLength, 10);
     }
-    
+
     if (typeof body === 'string') {
       return new Blob([body]).size;
     }
-    
+
     if (body && typeof body === 'object') {
       try {
         return new Blob([JSON.stringify(body)]).size;
@@ -325,19 +332,19 @@ export class FetchInterceptor {
         return 0;
       }
     }
-    
+
     return 0;
   }
 
   private isFromCache(response: Response, duration: number): boolean {
     // Heuristic: very fast responses (< 5ms) are likely from cache
     if (duration < 5) return true;
-    
+
     // Check cache headers
     const cacheControl = response.headers.get('cache-control');
     const etag = response.headers.get('etag');
     const lastModified = response.headers.get('last-modified');
-    
+
     return !!(cacheControl || etag || lastModified);
   }
 }

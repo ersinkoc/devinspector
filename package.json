@@ -56,8 +56,10 @@
     "lint": "eslint src tests --max-warnings=0",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "size": "node scripts/size-check.js",
-    "check": "npm run lint && npm run typecheck && npm run test:coverage",
-    "prepublishOnly": "npm run check && npm run build && npm run test:package"
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run test:coverage",
+    "prepublishOnly": "npm run check && npm run build && npm run test:package",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "repository": {
     "type": "git",
@@ -97,6 +99,7 @@
     "eslint": "^10.16.0",
     "globals": "^17.15.0",
     "jsdom": "^26.1.0",
+    "prettier": "^3.10.1",
     "publint": "^0.3.25",
     "rollup": "^4.6.1",
     "tslib": "^2.6.2",

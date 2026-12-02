@@ -62,7 +62,7 @@ export class MetricsCollector {
           }
         }
       });
-      
+
       paintObserver.observe({ entryTypes: ['paint'] });
     } catch (e) {
       console.warn('Paint metrics not supported');
@@ -77,7 +77,7 @@ export class MetricsCollector {
         this.metrics.LCP = Math.round(lastEntry.startTime);
         this.reportMetrics();
       });
-      
+
       lcpObserver.observe({ entryTypes: ['largest-contentful-paint'] });
     } catch (e) {
       console.warn('LCP not supported');
@@ -96,7 +96,7 @@ export class MetricsCollector {
           }
         }
       });
-      
+
       this.fidObserver.observe({ entryTypes: ['first-input'] });
     } catch (e) {
       console.warn('FID not supported');
@@ -113,11 +113,11 @@ export class MetricsCollector {
             this.clsEntries.push(entry);
           }
         }
-        
+
         this.metrics.CLS = Math.round(this.clsValue * 1000) / 1000;
         this.reportMetrics();
       });
-      
+
       clsObserver.observe({ entryTypes: ['layout-shift'] });
     } catch (e) {
       console.warn('CLS not supported');
@@ -127,13 +127,13 @@ export class MetricsCollector {
   private observeINP(): void {
     try {
       let maxINP = 0;
-      
+
       const inpObserver = new PerformanceObserver((list) => {
         for (const entry of list.getEntries()) {
           if (entry.entryType === 'event') {
             const eventEntry = entry as PerformanceEventTiming;
             const inp = eventEntry.duration;
-            
+
             if (inp > maxINP) {
               maxINP = inp;
               this.metrics.INP = Math.round(maxINP);
@@ -142,7 +142,7 @@ export class MetricsCollector {
           }
         }
       });
-      
+
       inpObserver.observe({ entryTypes: ['event'] });
     } catch (e) {
       console.warn('INP not supported');
@@ -151,13 +151,13 @@ export class MetricsCollector {
 
   private measureNavigationTiming(): void {
     if (!performance.timing) return;
-    
+
     const timing = performance.timing;
     const navigationStart = timing.navigationStart;
-    
+
     // Calculate TTFB
     this.metrics.TTFB = Math.round(timing.responseStart - navigationStart);
-    
+
     // Calculate other timings
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const navigationTiming: NavigationTiming = {
@@ -168,9 +168,9 @@ export class MetricsCollector {
       domProcessingTime: timing.domComplete - timing.domLoading,
       domContentLoadedTime: timing.domContentLoadedEventEnd - navigationStart,
       loadTime: timing.loadEventEnd - navigationStart,
-      totalTime: timing.loadEventEnd - navigationStart
+      totalTime: timing.loadEventEnd - navigationStart,
     };
-    
+
     this.reportMetrics();
   }
 
@@ -188,11 +188,11 @@ export class MetricsCollector {
 
   markEnd(name: string): number | undefined {
     performance.mark(`${name}-end`);
-    
+
     try {
       performance.measure(name, `${name}-start`, `${name}-end`);
       const measures = performance.getEntriesByName(name, 'measure');
-      
+
       if (measures.length > 0) {
         const measure = measures[measures.length - 1]!;
         return measure.duration;

@@ -58,7 +58,7 @@ export class PluginSystem {
 
       this.context.events.emit('plugin:registered', {
         name: plugin.name,
-        version: plugin.version
+        version: plugin.version,
       });
     } catch (error) {
       this.installingPlugins.delete(plugin.name);
@@ -87,7 +87,7 @@ export class PluginSystem {
     this.activePlugins.delete(pluginName);
 
     this.context.events.emit('plugin:unregistered', {
-      name: pluginName
+      name: pluginName,
     });
   }
 
@@ -108,7 +108,7 @@ export class PluginSystem {
     this.activePlugins.add(pluginName);
 
     this.context.events.emit('plugin:enabled', {
-      name: pluginName
+      name: pluginName,
     });
   }
 
@@ -129,7 +129,7 @@ export class PluginSystem {
     this.activePlugins.delete(pluginName);
 
     this.context.events.emit('plugin:disabled', {
-      name: pluginName
+      name: pluginName,
     });
   }
 
@@ -150,7 +150,7 @@ export class PluginSystem {
   }
 
   getActive(): Plugin[] {
-    return Array.from(this.activePlugins).map(name => this.plugins.get(name)!);
+    return Array.from(this.activePlugins).map((name) => this.plugins.get(name)!);
   }
 
   getMetadata(pluginName: string): PluginMetadata | undefined {
@@ -162,15 +162,15 @@ export class PluginSystem {
     return {
       name: plugin.name,
       version: plugin.version,
-      description: plugin.description
+      description: plugin.description,
     };
   }
 
   getAllMetadata(): PluginMetadata[] {
-    return this.getAll().map(plugin => ({
+    return this.getAll().map((plugin) => ({
       name: plugin.name,
       version: plugin.version,
-      description: plugin.description
+      description: plugin.description,
     }));
   }
 }

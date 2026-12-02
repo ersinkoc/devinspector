@@ -1,5 +1,9 @@
 // README TypeScript examples must type-check (npm run typecheck covers tests/).
-import DevInspector, { BasePlugin, type DevInspectorConfig, type InspectorNetworkEntry } from '../../src/index';
+import DevInspector, {
+  BasePlugin,
+  type DevInspectorConfig,
+  type InspectorNetworkEntry,
+} from '../../src/index';
 
 class AppComponent {
   private inspector!: DevInspector;
@@ -34,13 +38,21 @@ const config: DevInspectorConfig = {
   position: 'bottom-right',
   theme: 'auto',
   hotkeys: { toggle: 'ctrl+shift+d', minimize: 'ctrl+shift+m' },
-  features: { network: true, console: true, performance: true, errors: true, state: true, dom: true, storage: true },
+  features: {
+    network: true,
+    console: true,
+    performance: true,
+    errors: true,
+    state: true,
+    dom: true,
+    storage: true,
+  },
   maxNetworkEntries: 1000,
   maxConsoleEntries: 500,
   captureStackTraces: true,
   networkFilters: { hideAssets: false, hideCached: false },
-  onError: error => error.message,
-  onPerformanceIssue: issue => issue.type,
+  onError: (error) => error.message,
+  onPerformanceIssue: (issue) => issue.type,
 };
 
 describe('README TypeScript examples', () => {
@@ -49,8 +61,8 @@ describe('README TypeScript examples', () => {
     component.ngOnInit();
     const inspector = new DevInspector(config);
     await inspector.use(new MyPlugin());
-    inspector.on('network:request', request => request.url);
-    inspector.on('error:uncaught', error => error.message);
+    inspector.on('network:request', (request) => request.url);
+    inspector.on('error:uncaught', (error) => error.message);
     inspector.destroy();
     component.ngOnDestroy();
   });

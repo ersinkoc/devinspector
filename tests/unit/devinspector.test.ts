@@ -1,8 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import DevInspector, { BasePlugin, EnhancedDevInspector, VERSION, type InspectorExport } from '../../src/index';
+import DevInspector, {
+  BasePlugin,
+  EnhancedDevInspector,
+  VERSION,
+  type InspectorExport,
+} from '../../src/index';
 
-const flush = () => new Promise<void>(resolve => setTimeout(resolve, 0));
+const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 function okFetch(body: BodyInit | null = 'ok', init: ResponseInit = { status: 200 }) {
   return vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response(body, init));
@@ -24,7 +29,7 @@ describe('DevInspector (default export)', () => {
   });
 
   afterEach(() => {
-    created.splice(0).forEach(inspector => inspector.destroy());
+    created.splice(0).forEach((inspector) => inspector.destroy());
     document.body.innerHTML = '';
   });
 
@@ -86,7 +91,9 @@ describe('DevInspector (default export)', () => {
       (document.querySelector('[data-tab="console"]') as HTMLElement).click();
       await flush();
       expect(document.getElementById('xss-console')).toBeNull();
-      expect(document.querySelector('.devinspector-panel')?.textContent).toContain('<img src=x id="xss-console"');
+      expect(document.querySelector('.devinspector-panel')?.textContent).toContain(
+        '<img src=x id="xss-console"'
+      );
     });
 
     it('renders request URLs, methods and details as text', async () => {
@@ -98,7 +105,9 @@ describe('DevInspector (default export)', () => {
       expect(document.getElementById('xss-method')).toBeNull();
       (document.querySelector('[data-action="select-request"]') as HTMLElement).click();
       expect(document.getElementById('xss-url')).toBeNull();
-      expect(document.querySelector('.devinspector-panel')?.textContent).toContain('q=<img src=x id="xss-url">');
+      expect(document.querySelector('.devinspector-panel')?.textContent).toContain(
+        'q=<img src=x id="xss-url">'
+      );
     });
 
     it('renders error messages and stacks as text', async () => {
@@ -110,14 +119,24 @@ describe('DevInspector (default export)', () => {
       (document.querySelector('[data-tab="errors"]') as HTMLElement).click();
       expect(document.getElementById('xss-error')).toBeNull();
       expect(document.getElementById('xss-stack')).toBeNull();
-      expect(document.querySelector('.devinspector-panel')?.textContent).toContain('<svg id="xss-error"');
+      expect(document.querySelector('.devinspector-panel')?.textContent).toContain(
+        '<svg id="xss-error"'
+      );
     });
 
     it('escapes imported data and metric payloads', () => {
       const inspector = make();
       inspector.import({
         data: {
-          network: [{ id: '"><img id="xss-id">', url: '<img id="xss-import">', method: 'GET', status: 200, timestamp: 1 }],
+          network: [
+            {
+              id: '"><img id="xss-id">',
+              url: '<img id="xss-import">',
+              method: 'GET',
+              status: 200,
+              timestamp: 1,
+            },
+          ],
           console: [],
           errors: [],
           metrics: [{ name: '<img id="xss-metric">', data: '<img id="xss-data">', timestamp: 1 }],
@@ -138,7 +157,8 @@ describe('DevInspector (default export)', () => {
       const inspector = make({ maxNetworkEntries: 10, maxConsoleEntries: 5, maxErrorEntries: 3 });
       for (let i = 0; i < 50; i++) await window.fetch(`/api/${i}`);
       for (let i = 0; i < 50; i++) console.info(`line ${i}`);
-      for (let i = 0; i < 20; i++) window.dispatchEvent(new ErrorEvent('error', { message: `e${i}` }));
+      for (let i = 0; i < 20; i++)
+        window.dispatchEvent(new ErrorEvent('error', { message: `e${i}` }));
       log.mockRestore();
       expect(inspector.getEntries('network')).toHaveLength(10);
       expect(inspector.getEntries('network')[0]!.url).toBe('/api/49');
@@ -170,7 +190,12 @@ describe('DevInspector (default export)', () => {
       expect(result).toBe(response);
       expect(original).toHaveBeenCalledWith(request, init);
       const [entry] = inspector.getEntries('network');
-      expect(entry).toMatchObject({ type: 'fetch', method: 'POST', url: 'https://app.test/items', status: 201 });
+      expect(entry).toMatchObject({
+        type: 'fetch',
+        method: 'POST',
+        url: 'https://app.test/items',
+        status: 201,
+      });
       expect(typeof entry!.duration).toBe('number');
       expect(await result.text()).toBe('body');
     });
@@ -178,7 +203,10 @@ describe('DevInspector (default export)', () => {
     it('records URL objects and init.method', async () => {
       const inspector = make();
       await window.fetch(new URL('https://app.test/u'), { method: 'delete' });
-      expect(inspector.getEntries('network')[0]).toMatchObject({ url: 'https://app.test/u', method: 'DELETE' });
+      expect(inspector.getEntries('network')[0]).toMatchObject({
+        url: 'https://app.test/u',
+        method: 'DELETE',
+      });
     });
 
     it('does not wait for streaming bodies', async () => {
@@ -187,9 +215,13 @@ describe('DevInspector (default export)', () => {
           controller.enqueue(new TextEncoder().encode('data: 1\n\n'));
         },
       });
-      window.fetch = (async () => new Response(stream, { headers: { 'content-type': 'text/event-stream' } }));
+      window.fetch = async () =>
+        new Response(stream, { headers: { 'content-type': 'text/event-stream' } });
       make();
-      const response = await Promise.race([window.fetch('/events'), new Promise<null>(resolve => setTimeout(() => resolve(null), 500))]);
+      const response = await Promise.race([
+        window.fetch('/events'),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 500)),
+      ]);
       expect(response).not.toBeNull();
       const reader = (response as Response).body!.getReader();
       const chunk = await reader.read();
@@ -199,14 +231,17 @@ describe('DevInspector (default export)', () => {
 
     it('rethrows the same error and records it', async () => {
       const failure = new TypeError('Failed to fetch');
-      window.fetch = (async () => {
+      window.fetch = async () => {
         throw failure;
-      });
+      };
       const inspector = make();
       const errors: unknown[] = [];
-      inspector.on('network:error', entry => errors.push(entry));
+      inspector.on('network:error', (entry) => errors.push(entry));
       await expect(window.fetch('/down')).rejects.toBe(failure);
-      expect(inspector.getEntries('network')[0]).toMatchObject({ status: 'error', error: 'Failed to fetch' });
+      expect(inspector.getEntries('network')[0]).toMatchObject({
+        status: 'error',
+        error: 'Failed to fetch',
+      });
       expect(errors).toHaveLength(1);
     });
 
@@ -226,11 +261,13 @@ describe('DevInspector (default export)', () => {
       const onPerformanceIssue = vi.fn();
       const inspector = make({ slowRequestThreshold: 0, onPerformanceIssue });
       const issues: unknown[] = [];
-      inspector.on('performance:issue', issue => issues.push(issue));
+      inspector.on('performance:issue', (issue) => issues.push(issue));
       window.fetch = window.fetch.bind(window);
-      await new Promise(resolve => setTimeout(resolve, 2));
+      await new Promise((resolve) => setTimeout(resolve, 2));
       await window.fetch('/slow');
-      expect(onPerformanceIssue).toHaveBeenCalledWith(expect.objectContaining({ type: 'slow-network', url: '/slow' }));
+      expect(onPerformanceIssue).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'slow-network', url: '/slow' })
+      );
       expect(issues).toHaveLength(1);
     });
 
@@ -266,9 +303,13 @@ describe('DevInspector (default export)', () => {
       const inspector = make();
       const xhr = new XMLHttpRequest();
       xhr.open('get', 'data:text/plain,hello');
-      const done = new Promise(resolve => xhr.addEventListener('loadend', resolve));
+      const done = new Promise((resolve) => xhr.addEventListener('loadend', resolve));
       xhr.send();
-      expect(inspector.getEntries('network')[0]).toMatchObject({ type: 'xhr', method: 'GET', status: 'pending' });
+      expect(inspector.getEntries('network')[0]).toMatchObject({
+        type: 'xhr',
+        method: 'GET',
+        status: 'pending',
+      });
       await done;
       expect(xhr.responseText).toBe('hello');
       expect(inspector.getEntries('network')[0]).toMatchObject({ status: 200 });
@@ -278,11 +319,14 @@ describe('DevInspector (default export)', () => {
       const inspector = make();
       const xhr = new XMLHttpRequest();
       xhr.open('GET', 'https://app.test/never');
-      const done = new Promise(resolve => xhr.addEventListener('loadend', resolve));
+      const done = new Promise((resolve) => xhr.addEventListener('loadend', resolve));
       xhr.send();
       xhr.abort();
       await done;
-      expect(inspector.getEntries('network')[0]).toMatchObject({ status: 'error', error: 'Request aborted' });
+      expect(inspector.getEntries('network')[0]).toMatchObject({
+        status: 'error',
+        error: 'Request aborted',
+      });
     });
   });
 
@@ -296,7 +340,10 @@ describe('DevInspector (default export)', () => {
         const args = ['a', { b: 1 }];
         expect((console.warn as unknown as (...a: unknown[]) => unknown)(...args)).toBe('result');
         expect(original).toHaveBeenCalledWith(...args);
-        expect(inspector.getEntries('console')[0]).toMatchObject({ level: 'warn', message: 'a {\n  "b": 1\n}' });
+        expect(inspector.getEntries('console')[0]).toMatchObject({
+          level: 'warn',
+          message: 'a {\n  "b": 1\n}',
+        });
         inspector.destroy();
         expect(console.warn).toBe(original);
       } finally {
@@ -313,7 +360,7 @@ describe('DevInspector (default export)', () => {
         make();
         expect(() => console.error('x')).toThrow('console broke');
       } finally {
-        created.splice(0).forEach(inspector => inspector.destroy());
+        created.splice(0).forEach((inspector) => inspector.destroy());
         console.error = saved;
       }
     });
@@ -352,11 +399,25 @@ describe('DevInspector (default export)', () => {
       const onError = vi.fn();
       const inspector = make({ onError });
       const error = new Error('kaboom');
-      window.dispatchEvent(new ErrorEvent('error', { message: 'kaboom', error, filename: 'app.js', lineno: 3, colno: 4 }));
+      window.dispatchEvent(
+        new ErrorEvent('error', {
+          message: 'kaboom',
+          error,
+          filename: 'app.js',
+          lineno: 3,
+          colno: 4,
+        })
+      );
       const rejection = Object.assign(new Event('unhandledrejection'), { reason: 'plain reason' });
       window.dispatchEvent(rejection);
       const [second, first] = inspector.getEntries('errors');
-      expect(first).toMatchObject({ type: 'JavaScript Error', message: 'kaboom', filename: 'app.js', lineno: 3, colno: 4 });
+      expect(first).toMatchObject({
+        type: 'JavaScript Error',
+        message: 'kaboom',
+        filename: 'app.js',
+        lineno: 3,
+        colno: 4,
+      });
       expect(first!.stack).toContain('kaboom');
       expect(second).toMatchObject({ type: 'Promise Rejection', message: 'plain reason' });
       expect(onError).toHaveBeenCalledWith(error);
@@ -378,7 +439,10 @@ describe('DevInspector (default export)', () => {
       });
       window.dispatchEvent(new ErrorEvent('error', { message: 'x' }));
       expect(inspector.getEntries('errors')).toHaveLength(1);
-      expect(report).toHaveBeenCalledWith('[DevInspector] A DevInspector callback threw:', expect.any(Error));
+      expect(report).toHaveBeenCalledWith(
+        '[DevInspector] A DevInspector callback threw:',
+        expect.any(Error)
+      );
       expect(inspector.getEntries('console')).toHaveLength(0);
     });
   });
@@ -406,7 +470,9 @@ describe('DevInspector (default export)', () => {
       expect(inspector.isEnabled).toBe(false);
       expect(DevInspector.getInstance()).toBeNull();
       window.dispatchEvent(new ErrorEvent('error', { message: 'after' }));
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'D', ctrlKey: true, shiftKey: true }));
+      document.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'D', ctrlKey: true, shiftKey: true })
+      );
       expect(inspector.getEntries('errors')).toHaveLength(0);
     });
 
@@ -445,7 +511,9 @@ describe('DevInspector (default export)', () => {
       inspector.destroy();
       await flush();
       expect(uninstall).toHaveBeenCalled();
-      await expect(inspector.use({ name: 'q', version: '1', install: () => undefined })).rejects.toThrow('destroyed');
+      await expect(
+        inspector.use({ name: 'q', version: '1', install: () => undefined })
+      ).rejects.toThrow('destroyed');
     });
   });
 
@@ -455,7 +523,7 @@ describe('DevInspector (default export)', () => {
       const events: string[] = [];
       inspector.on('inspector:show', () => events.push('show'));
       inspector.on('inspector:hide', () => events.push('hide'));
-      inspector.on('inspector:minimize', minimized => events.push(`minimize:${minimized}`));
+      inspector.on('inspector:minimize', (minimized) => events.push(`minimize:${minimized}`));
       const panel = document.querySelector('.devinspector-panel') as HTMLElement;
       const widget = document.querySelector('.devinspector-widget') as HTMLElement;
       widget.click();
@@ -523,7 +591,7 @@ describe('DevInspector (default export)', () => {
       const setter = vi.spyOn(Element.prototype, 'innerHTML', 'set');
       for (let i = 0; i < 200; i++) console.info(i);
       await flush();
-      expect(setter.mock.contexts.filter(context => context === panel)).toHaveLength(1);
+      expect(setter.mock.contexts.filter((context) => context === panel)).toHaveLength(1);
       expect(inspector.getEntries('console')).toHaveLength(200);
     });
 
@@ -597,7 +665,9 @@ describe('DevInspector (default export)', () => {
       const duration = inspector.markEnd('operation');
       expect(typeof duration).toBe('number');
       expect(inspector.markEnd('never-started')).toBeUndefined();
-      expect(metric).toHaveBeenCalledWith(expect.objectContaining({ name: 'custom-metric', data: { value: 123 } }));
+      expect(metric).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'custom-metric', data: { value: 123 } })
+      );
       expect(mark).toHaveBeenCalledWith(expect.objectContaining({ name: 'operation', duration }));
       inspector.show();
       (document.querySelector('[data-tab="performance"]') as HTMLElement).click();
@@ -619,9 +689,17 @@ describe('DevInspector (default export)', () => {
       expect(() => target.import(null)).toThrow(TypeError);
       expect(() => target.import({})).toThrow(TypeError);
 
-      target.import(JSON.parse('{"data":{"network":[{"__proto__":{"polluted":true},"url":1,"status":"weird"}],"console":[{"level":"evil","message":5}],"errors":[{"type":"x"}],"metrics":"nope"}}'));
+      target.import(
+        JSON.parse(
+          '{"data":{"network":[{"__proto__":{"polluted":true},"url":1,"status":"weird"}],"console":[{"level":"evil","message":5}],"errors":[{"type":"x"}],"metrics":"nope"}}'
+        )
+      );
       expect(({} as Record<string, unknown>).polluted).toBeUndefined();
-      expect(target.getEntries('network')[0]).toMatchObject({ url: '', status: 'error', method: 'GET' });
+      expect(target.getEntries('network')[0]).toMatchObject({
+        url: '',
+        status: 'error',
+        method: 'GET',
+      });
       expect(target.getEntries('console')[0]).toMatchObject({ level: 'log', message: '' });
       expect(target.getEntries('errors')[0]).toMatchObject({ type: 'JavaScript Error' });
       expect(target.getEntries('metrics')).toEqual([]);
@@ -641,11 +719,15 @@ describe('DevInspector (default export)', () => {
         }
       }
       const configured = vi.fn();
-      const inspector = make({ plugins: [{ name: 'configured', version: '1', install: configured }] });
+      const inspector = make({
+        plugins: [{ name: 'configured', version: '1', install: configured }],
+      });
       await inspector.use(new MyPlugin());
       await window.fetch('/plugin');
       expect(seen).toEqual(['/plugin']);
-      expect(configured).toHaveBeenCalledWith(expect.objectContaining({ inspector, events: expect.anything() }));
+      expect(configured).toHaveBeenCalledWith(
+        expect.objectContaining({ inspector, events: expect.anything() })
+      );
       const context = configured.mock.calls[0]![0];
       expect(context.storage.network[0].url).toBe('/plugin');
       expect(context.storage.console).toEqual([]);
@@ -667,7 +749,10 @@ describe('DevInspector (default export)', () => {
         ],
       });
       await flush();
-      expect(report).toHaveBeenCalledWith('[DevInspector] Failed to register plugin:', expect.any(Error));
+      expect(report).toHaveBeenCalledWith(
+        '[DevInspector] Failed to register plugin:',
+        expect.any(Error)
+      );
     });
   });
 });

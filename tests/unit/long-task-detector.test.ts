@@ -32,12 +32,12 @@ describe('LongTaskDetector', () => {
         }, 50);
 
         detector.start();
-        await new Promise(resolve => setTimeout(resolve, 50));
+        await new Promise((resolve) => setTimeout(resolve, 50));
         detector.stop();
         const taskCountAtStop = capturedTasks.length;
 
         // Stopping must prevent further task detection
-        await new Promise(resolve => setTimeout(resolve, 100));
+        await new Promise((resolve) => setTimeout(resolve, 100));
         expect(capturedTasks.length).toBe(taskCountAtStop);
       } finally {
         vi.unstubAllGlobals();

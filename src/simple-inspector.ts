@@ -28,7 +28,7 @@ export class SimpleDevInspector {
       enabled: defaultEnabled(),
       position: 'bottom-right',
       theme: 'dark',
-      ...config
+      ...config,
     };
 
     if (this.config.enabled && hasDom()) {

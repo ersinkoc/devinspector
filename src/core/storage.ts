@@ -32,7 +32,7 @@ export class CircularStorage<T> {
     const entry: StorageEntry<T> = {
       id,
       timestamp: Date.now(),
-      data
+      data,
     };
 
     if (this.size === this.maxSize) {
@@ -60,7 +60,7 @@ export class CircularStorage<T> {
   }
 
   getAll(): T[] {
-    return this.getAllEntries().map(entry => entry.data);
+    return this.getAllEntries().map((entry) => entry.data);
   }
 
   getAllEntries(): StorageEntry<T>[] {
@@ -90,8 +90,8 @@ export class CircularStorage<T> {
 
   filter(predicate: (data: T) => boolean): T[] {
     return this.getAllEntries()
-      .filter(entry => predicate(entry.data))
-      .map(entry => entry.data);
+      .filter((entry) => predicate(entry.data))
+      .map((entry) => entry.data);
   }
 
   clear(): void {
@@ -173,7 +173,7 @@ export class IndexedStorage<T> {
     const entry: StorageEntry<T> = {
       id: key,
       timestamp: Date.now(),
-      data
+      data,
     };
 
     if (this.storage.has(key)) {
@@ -225,7 +225,7 @@ export class IndexedStorage<T> {
         this.onEvict(entry);
       }
       this.storage.delete(key);
-      this.accessOrder = this.accessOrder.filter(k => k !== key);
+      this.accessOrder = this.accessOrder.filter((k) => k !== key);
       return true;
     }
     return false;
@@ -233,7 +233,7 @@ export class IndexedStorage<T> {
 
   clear(): void {
     if (this.onEvict) {
-      this.storage.forEach(entry => this.onEvict!(entry));
+      this.storage.forEach((entry) => this.onEvict!(entry));
     }
     this.storage.clear();
     this.accessOrder = [];
@@ -249,8 +249,8 @@ export class IndexedStorage<T> {
 
   getAllValues(): T[] {
     return Array.from(this.storage.values())
-      .filter(entry => !this.isExpired(entry))
-      .map(entry => entry.data);
+      .filter((entry) => !this.isExpired(entry))
+      .map((entry) => entry.data);
   }
 
   private updateAccessOrder(key: string): void {
@@ -277,7 +277,7 @@ export class IndexedStorage<T> {
       }
     });
 
-    expiredKeys.forEach(key => {
+    expiredKeys.forEach((key) => {
       if (this.delete(key)) {
         removedCount++;
       }

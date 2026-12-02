@@ -28,7 +28,7 @@ export class LongTaskDetector {
 
   start(): void {
     if (this.observer) return;
-    
+
     try {
       this.observer = new PerformanceObserver((list) => {
         for (const entry of list.getEntries()) {
@@ -37,7 +37,7 @@ export class LongTaskDetector {
           }
         }
       });
-      
+
       this.observer.observe({ entryTypes: ['longtask'] });
     } catch (e) {
       console.warn('Long Task API not supported');
@@ -53,22 +53,23 @@ export class LongTaskDetector {
 
   private handleLongTask(entry: PerformanceEntry): void {
     const longTaskEntry = entry as any; // PerformanceLongTaskTiming
-    
+
     const task: LongTask = {
       id: `longtask-${++this.idCounter}`,
       duration: Math.round(entry.duration),
       startTime: Math.round(entry.startTime),
       timestamp: Date.now(),
-      attribution: longTaskEntry.attribution ? 
-        longTaskEntry.attribution.map((attr: any) => ({
-          name: attr.name,
-          containerType: attr.containerType,
-          containerSrc: attr.containerSrc,
-          containerId: attr.containerId,
-          containerName: attr.containerName
-        })) : []
+      attribution: longTaskEntry.attribution
+        ? longTaskEntry.attribution.map((attr: any) => ({
+            name: attr.name,
+            containerType: attr.containerType,
+            containerSrc: attr.containerSrc,
+            containerId: attr.containerId,
+            containerName: attr.containerName,
+          }))
+        : [],
     };
-    
+
     this.callback(task);
   }
 
@@ -87,10 +88,12 @@ export class LongTaskDetector {
           duration: Math.round(deltaTime),
           startTime: Math.round(lastTime),
           timestamp: Date.now(),
-          attribution: [{
-            name: 'unknown',
-            containerType: 'window'
-          }]
+          attribution: [
+            {
+              name: 'unknown',
+              containerType: 'window',
+            },
+          ],
         };
 
         this.callback(task);

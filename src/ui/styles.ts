@@ -1,29 +1,32 @@
 export const createStyles = (theme: 'dark' | 'light' = 'dark'): string => {
-  const colors = theme === 'dark' ? {
-    primary: '#1e1e1e',
-    secondary: '#2d2d30',
-    tertiary: '#3e3e42',
-    accent: '#007acc',
-    text: '#cccccc',
-    textSecondary: '#9d9d9d',
-    border: '#3e3e42',
-    success: '#4caf50',
-    warning: '#ff9800',
-    error: '#f44336',
-    info: '#2196f3'
-  } : {
-    primary: '#ffffff',
-    secondary: '#f5f5f5',
-    tertiary: '#e0e0e0',
-    accent: '#1976d2',
-    text: '#333333',
-    textSecondary: '#666666',
-    border: '#ddd',
-    success: '#4caf50',
-    warning: '#ff9800',
-    error: '#f44336',
-    info: '#2196f3'
-  };
+  const colors =
+    theme === 'dark'
+      ? {
+          primary: '#1e1e1e',
+          secondary: '#2d2d30',
+          tertiary: '#3e3e42',
+          accent: '#007acc',
+          text: '#cccccc',
+          textSecondary: '#9d9d9d',
+          border: '#3e3e42',
+          success: '#4caf50',
+          warning: '#ff9800',
+          error: '#f44336',
+          info: '#2196f3',
+        }
+      : {
+          primary: '#ffffff',
+          secondary: '#f5f5f5',
+          tertiary: '#e0e0e0',
+          accent: '#1976d2',
+          text: '#333333',
+          textSecondary: '#666666',
+          border: '#ddd',
+          success: '#4caf50',
+          warning: '#ff9800',
+          error: '#f44336',
+          info: '#2196f3',
+        };
 
   return `
     .devinspector {

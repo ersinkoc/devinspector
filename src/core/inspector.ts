@@ -73,25 +73,25 @@ export class DevInspector {
 
     this.config = this.mergeConfig(config);
     this.events = new EventEmitter<InspectorEvents>({ maxListeners: 100 });
-    
+
     this.networkStorage = new CircularStorage({
       maxSize: this.config.maxNetworkEntries,
-      onEvict: (entry) => this.events.emit('network:evict', entry)
+      onEvict: (entry) => this.events.emit('network:evict', entry),
     });
 
     this.consoleStorage = new CircularStorage({
       maxSize: this.config.maxConsoleEntries,
-      onEvict: (entry) => this.events.emit('console:evict', entry)
+      onEvict: (entry) => this.events.emit('console:evict', entry),
     });
 
     this.performanceStorage = new IndexedStorage({
       maxSize: 1000,
-      ttl: 60 * 60 * 1000 // 1 hour
+      ttl: 60 * 60 * 1000, // 1 hour
     });
 
     this.errorStorage = new CircularStorage({
       maxSize: this.config.maxErrorEntries,
-      onEvict: (entry) => this.events.emit('error:evict', entry)
+      onEvict: (entry) => this.events.emit('error:evict', entry),
     });
 
     this.pluginSystem = new PluginSystem({
@@ -100,10 +100,10 @@ export class DevInspector {
         network: this.networkStorage,
         console: this.consoleStorage,
         performance: this.performanceStorage,
-        error: this.errorStorage
+        error: this.errorStorage,
       },
       events: this.events,
-      config: this.config
+      config: this.config,
     });
 
     if (this.config.enabled) {
@@ -120,7 +120,7 @@ export class DevInspector {
       theme: 'auto',
       hotkeys: {
         toggle: 'ctrl+shift+d',
-        minimize: 'ctrl+shift+m'
+        minimize: 'ctrl+shift+m',
       },
       features: {
         network: true,
@@ -129,7 +129,7 @@ export class DevInspector {
         errors: true,
         state: true,
         dom: true,
-        storage: true
+        storage: true,
       },
       plugins: [],
       maxNetworkEntries: 1000,
@@ -137,14 +137,14 @@ export class DevInspector {
       captureStackTraces: true,
       networkFilters: {
         hideAssets: false,
-        hideCached: false
+        hideCached: false,
       },
       onError: () => {},
       onPerformanceIssue: () => {},
       maxErrorEntries: 100,
       slowRequestThreshold: 3000,
       workerUrl: undefined as unknown as string,
-      remoteConfig: null
+      remoteConfig: null,
     };
 
     return {
@@ -152,7 +152,7 @@ export class DevInspector {
       ...config,
       hotkeys: { ...defaultConfig.hotkeys, ...config.hotkeys },
       features: { ...defaultConfig.features, ...config.features },
-      networkFilters: { ...defaultConfig.networkFilters, ...config.networkFilters }
+      networkFilters: { ...defaultConfig.networkFilters, ...config.networkFilters },
     };
   }
 
@@ -175,7 +175,7 @@ export class DevInspector {
       if (this.destroyed) return this.teardown();
       this.setupHotkeys();
       this.setupErrorHandlers();
-      
+
       this.initialized = true;
       this.events.emit('inspector:ready');
     } catch (error) {
@@ -189,7 +189,7 @@ export class DevInspector {
 
   private async loadMonitors(): Promise<void> {
     const features = this.config.features;
-    
+
     if (features.network) {
       const { NetworkMonitor } = await import('../monitors/network/network-monitor');
       const monitor = new NetworkMonitor(this);
@@ -284,7 +284,7 @@ export class DevInspector {
         lineno: event.lineno,
         colno: event.colno,
         error: event.error,
-        timestamp: Date.now()
+        timestamp: Date.now(),
       });
     };
 
@@ -293,7 +293,7 @@ export class DevInspector {
         message: 'Unhandled promise rejection',
         reason: event.reason,
         promise: event.promise,
-        timestamp: Date.now()
+        timestamp: Date.now(),
       });
     };
 
@@ -319,13 +319,15 @@ export class DevInspector {
   show(): void {
     if (this.destroyed) return;
     if (!this.initialized) {
-      this.init().then(() => {
-        // Only retry show() once init has actually succeeded (no retry loop on failure).
-        if (this.initialized && !this.destroyed) this.show();
-      }).catch(err => {
-        console.error('Failed to show inspector:', err);
-        this.config.onError?.(err);
-      });
+      this.init()
+        .then(() => {
+          // Only retry show() once init has actually succeeded (no retry loop on failure).
+          if (this.initialized && !this.destroyed) this.show();
+        })
+        .catch((err) => {
+          console.error('Failed to show inspector:', err);
+          this.config.onError?.(err);
+        });
       return;
     }
 
@@ -356,7 +358,7 @@ export class DevInspector {
   }
 
   private teardown(): void {
-    this.monitors.forEach(monitor => {
+    this.monitors.forEach((monitor) => {
       try {
         monitor.stop?.();
       } catch (error) {
@@ -368,7 +370,7 @@ export class DevInspector {
     this.ui?.destroy();
     this.ui = null;
 
-    this.cleanupFunctions.forEach(cleanup => cleanup());
+    this.cleanupFunctions.forEach((cleanup) => cleanup());
     this.cleanupFunctions = [];
   }
 
@@ -387,7 +389,7 @@ export class DevInspector {
     this.events.emit('performance:metric', {
       name,
       data,
-      timestamp: Date.now()
+      timestamp: Date.now(),
     });
   }
 
@@ -421,8 +423,8 @@ export class DevInspector {
         network: this.networkStorage.getAll(),
         console: this.consoleStorage.getAll(),
         performance: this.performanceStorage.getAllValues(),
-        errors: this.errorStorage.getAll()
-      }
+        errors: this.errorStorage.getAll(),
+      },
     };
   }
 
@@ -451,10 +453,14 @@ export class DevInspector {
 
   getStorage(type: 'network' | 'console' | 'performance' | 'error'): any {
     switch (type) {
-      case 'network': return this.networkStorage;
-      case 'console': return this.consoleStorage;
-      case 'performance': return this.performanceStorage;
-      case 'error': return this.errorStorage;
+      case 'network':
+        return this.networkStorage;
+      case 'console':
+        return this.consoleStorage;
+      case 'performance':
+        return this.performanceStorage;
+      case 'error':
+        return this.errorStorage;
     }
   }
 

@@ -15,7 +15,7 @@ describe('EventEmitter', () => {
     it('should add event listener', () => {
       const listener = vi.fn();
       emitter.on('test', listener);
-      
+
       emitter.emit('test', 'hello');
       expect(listener).toHaveBeenCalledWith('hello');
     });
@@ -23,10 +23,10 @@ describe('EventEmitter', () => {
     it('should return unsubscribe function', () => {
       const listener = vi.fn();
       const unsubscribe = emitter.on('test', listener);
-      
+
       emitter.emit('test', 'hello');
       expect(listener).toHaveBeenCalledTimes(1);
-      
+
       unsubscribe();
       emitter.emit('test', 'world');
       expect(listener).toHaveBeenCalledTimes(1);
@@ -35,12 +35,12 @@ describe('EventEmitter', () => {
     it('should support multiple listeners', () => {
       const listener1 = vi.fn();
       const listener2 = vi.fn();
-      
+
       emitter.on('test', listener1);
       emitter.on('test', listener2);
-      
+
       emitter.emit('test', 'hello');
-      
+
       expect(listener1).toHaveBeenCalledWith('hello');
       expect(listener2).toHaveBeenCalledWith('hello');
     });
@@ -50,10 +50,10 @@ describe('EventEmitter', () => {
     it('should call listener only once', () => {
       const listener = vi.fn();
       emitter.once('test', listener);
-      
+
       emitter.emit('test', 'first');
       emitter.emit('test', 'second');
-      
+
       expect(listener).toHaveBeenCalledTimes(1);
       expect(listener).toHaveBeenCalledWith('first');
     });
@@ -71,13 +71,13 @@ describe('EventEmitter', () => {
 
     it('should catch listener errors', () => {
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-      
+
       emitter.on('test', () => {
         throw new Error('Listener error');
       });
-      
+
       emitter.emit('test', 'hello');
-      
+
       expect(consoleError).toHaveBeenCalled();
       consoleError.mockRestore();
     });
@@ -87,13 +87,13 @@ describe('EventEmitter', () => {
     it('should remove specific listener', () => {
       const listener1 = vi.fn();
       const listener2 = vi.fn();
-      
+
       emitter.on('test', listener1);
       emitter.on('test', listener2);
-      
+
       emitter.off('test', listener1);
       emitter.emit('test', 'hello');
-      
+
       expect(listener1).not.toHaveBeenCalled();
       expect(listener2).toHaveBeenCalledWith('hello');
     });
@@ -101,13 +101,13 @@ describe('EventEmitter', () => {
     it('should remove all listeners if no specific listener provided', () => {
       const listener1 = vi.fn();
       const listener2 = vi.fn();
-      
+
       emitter.on('test', listener1);
       emitter.on('test', listener2);
-      
+
       emitter.off('test');
       emitter.emit('test', 'hello');
-      
+
       expect(listener1).not.toHaveBeenCalled();
       expect(listener2).not.toHaveBeenCalled();
     });
@@ -117,25 +117,25 @@ describe('EventEmitter', () => {
     it('should remove all listeners for specific event', () => {
       const listener = vi.fn();
       emitter.on('test', listener);
-      
+
       emitter.removeAllListeners('test');
       emitter.emit('test', 'hello');
-      
+
       expect(listener).not.toHaveBeenCalled();
     });
 
     it('should remove all listeners for all events', () => {
       const listener1 = vi.fn();
       const listener2 = vi.fn();
-      
+
       emitter.on('test', listener1);
       emitter.on('data', listener2);
-      
+
       emitter.removeAllListeners();
-      
+
       emitter.emit('test', 'hello');
       emitter.emit('data', { value: 123 });
-      
+
       expect(listener1).not.toHaveBeenCalled();
       expect(listener2).not.toHaveBeenCalled();
     });
@@ -144,10 +144,10 @@ describe('EventEmitter', () => {
   describe('listenerCount', () => {
     it('should return number of listeners', () => {
       expect(emitter.listenerCount('test')).toBe(0);
-      
+
       emitter.on('test', () => {});
       expect(emitter.listenerCount('test')).toBe(1);
-      
+
       emitter.on('test', () => {});
       expect(emitter.listenerCount('test')).toBe(2);
     });
@@ -156,10 +156,10 @@ describe('EventEmitter', () => {
   describe('eventNames', () => {
     it('should return array of event names', () => {
       expect(emitter.eventNames()).toEqual([]);
-      
+
       emitter.on('test', () => {});
       emitter.on('data', () => {});
-      
+
       expect(emitter.eventNames()).toContain('test');
       expect(emitter.eventNames()).toContain('data');
     });

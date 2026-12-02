@@ -23,28 +23,28 @@ const files = [
   'dist/index.js',
   'dist/index.cjs',
   'dist/devinspector.umd.js',
-  'dist/devinspector.umd.min.js'
+  'dist/devinspector.umd.min.js',
 ];
 
 let hasError = false;
 
-files.forEach(file => {
+files.forEach((file) => {
   const filePath = path.join(__dirname, '..', file);
-  
+
   try {
     const content = readFileSync(filePath);
     const stat = statSync(filePath);
     const gzipped = gzipSync(content);
-    
+
     console.log(`📄 ${path.basename(file)}`);
     console.log(`   Raw: ${prettyBytes(stat.size)}`);
     console.log(`   Gzipped: ${prettyBytes(gzipped.length)}`);
-    
+
     if (file.includes('.min.js') && gzipped.length > MAX_SIZE_GZIPPED) {
       console.log(`   ⚠️  WARNING: Exceeds ${prettyBytes(MAX_SIZE_GZIPPED)} limit!`);
       hasError = true;
     }
-    
+
     console.log('');
   } catch (error) {
     console.error(`❌ Error reading ${file}:`, error.message);

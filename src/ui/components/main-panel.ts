@@ -71,11 +71,11 @@ export class MainPanel {
   private setupEventListeners(): void {
     // Header controls
     const controls = this.headerElement.querySelectorAll('.devinspector-control');
-    controls.forEach(control => {
+    controls.forEach((control) => {
       control.addEventListener('click', (e) => {
         e.stopPropagation();
         const className = (control as HTMLElement).className;
-        
+
         if (className.includes('minimize')) {
           this.inspector.minimize();
         } else if (className.includes('close')) {
@@ -112,14 +112,14 @@ export class MainPanel {
 
   private handleHeaderMouseDown(e: MouseEvent): void {
     if ((e.target as HTMLElement).closest('.devinspector-control')) return;
-    
+
     e.preventDefault();
     this.isDragging = true;
-    
+
     const rect = this.element.getBoundingClientRect();
     this.dragOffset = {
       x: e.clientX - rect.left,
-      y: e.clientY - rect.top
+      y: e.clientY - rect.top,
     };
 
     this.headerElement.style.cursor = 'grabbing';
@@ -130,7 +130,7 @@ export class MainPanel {
     e.preventDefault();
     e.stopPropagation();
     this.isResizing = true;
-    
+
     this.element.style.zIndex = '1000000';
     document.body.style.cursor = 'nw-resize';
   }
@@ -138,39 +138,39 @@ export class MainPanel {
   private handleMouseMove(e: MouseEvent): void {
     if (this.isDragging) {
       e.preventDefault();
-      
+
       const x = e.clientX - this.dragOffset.x;
       const y = e.clientY - this.dragOffset.y;
-      
+
       // Keep panel within viewport
       const maxX = window.innerWidth - this.element.offsetWidth;
       const maxY = window.innerHeight - this.element.offsetHeight;
-      
+
       const clampedX = Math.max(0, Math.min(x, maxX));
       const clampedY = Math.max(0, Math.min(y, maxY));
-      
+
       this.element.style.left = `${clampedX}px`;
       this.element.style.top = `${clampedY}px`;
       this.element.style.right = 'auto';
       this.element.style.bottom = 'auto';
     } else if (this.isResizing) {
       e.preventDefault();
-      
+
       const rect = this.element.getBoundingClientRect();
       const newWidth = e.clientX - rect.left;
       const newHeight = e.clientY - rect.top;
-      
+
       // Minimum dimensions
       const minWidth = 300;
       const minHeight = 200;
-      
+
       // Maximum dimensions (viewport size)
       const maxWidth = window.innerWidth - rect.left;
       const maxHeight = window.innerHeight - rect.top;
-      
+
       const width = Math.max(minWidth, Math.min(newWidth, maxWidth));
       const height = Math.max(minHeight, Math.min(newHeight, maxHeight));
-      
+
       this.element.style.width = `${width}px`;
       this.element.style.height = `${height}px`;
     }
@@ -182,7 +182,7 @@ export class MainPanel {
       this.headerElement.style.cursor = 'move';
       this.element.style.zIndex = '999999';
     }
-    
+
     if (this.isResizing) {
       this.isResizing = false;
       this.element.style.zIndex = '999999';
@@ -192,7 +192,7 @@ export class MainPanel {
 
   private updatePosition(): void {
     const position = this.inspector.getConfig().position;
-    
+
     // Remove all position classes
     this.element.classList.remove(
       'position-top-left',
@@ -200,7 +200,7 @@ export class MainPanel {
       'position-bottom-left',
       'position-bottom-right'
     );
-    
+
     // Add current position class
     this.element.classList.add(`position-${position}`);
   }
@@ -212,7 +212,7 @@ export class MainPanel {
 
   addTab(config: TabConfig): void {
     this.tabs.set(config.id, config);
-    
+
     // Create tab element
     const tab = document.createElement('button');
     tab.className = 'devinspector-tab';
@@ -224,42 +224,46 @@ export class MainPanel {
       badge.textContent = '0';
       tab.appendChild(badge);
     }
-    
+
     this.tabsElement.appendChild(tab);
-    
+
     // Create panel element
     const panel = document.createElement('div');
     panel.className = 'devinspector-panel';
     panel.dataset.panelId = config.id;
     panel.appendChild(config.content);
-    
+
     this.bodyElement.appendChild(panel);
-    
+
     // Set as active if first tab
     if (this.tabs.size === 1) {
       this.setActiveTab(config.id);
     }
-    
+
     this.updateBadges();
   }
 
   removeTab(tabId: string): void {
     if (!this.tabs.has(tabId)) return;
-    
+
     this.tabs.delete(tabId);
-    
+
     // Remove tab element
-    const tab = Array.from(this.tabsElement.querySelectorAll<HTMLElement>('.devinspector-tab')).find(el => el.dataset.tabId === tabId);
+    const tab = Array.from(
+      this.tabsElement.querySelectorAll<HTMLElement>('.devinspector-tab')
+    ).find((el) => el.dataset.tabId === tabId);
     if (tab) {
       tab.remove();
     }
-    
+
     // Remove panel element
-    const panel = Array.from(this.bodyElement.querySelectorAll<HTMLElement>('.devinspector-panel')).find(el => el.dataset.panelId === tabId);
+    const panel = Array.from(
+      this.bodyElement.querySelectorAll<HTMLElement>('.devinspector-panel')
+    ).find((el) => el.dataset.panelId === tabId);
     if (panel) {
       panel.remove();
     }
-    
+
     // Switch to first available tab if this was active
     if (this.activeTab === tabId) {
       const firstTab = this.tabs.keys().next().value;
@@ -273,17 +277,17 @@ export class MainPanel {
 
   setActiveTab(tabId: string): void {
     if (!this.tabs.has(tabId)) return;
-    
+
     this.activeTab = tabId;
-    
+
     // Update tab states
-    this.tabsElement.querySelectorAll('.devinspector-tab').forEach(tab => {
+    this.tabsElement.querySelectorAll('.devinspector-tab').forEach((tab) => {
       const htmlTab = tab as HTMLElement;
       tab.classList.toggle('active', htmlTab.dataset.tabId === tabId);
     });
-    
+
     // Update panel states
-    this.bodyElement.querySelectorAll('.devinspector-panel').forEach(panel => {
+    this.bodyElement.querySelectorAll('.devinspector-panel').forEach((panel) => {
       const htmlPanel = panel as HTMLElement;
       panel.classList.toggle('active', htmlPanel.dataset.panelId === tabId);
     });
@@ -293,9 +297,11 @@ export class MainPanel {
     this.tabs.forEach((config, tabId) => {
       if (config.badge) {
         const count = config.badge();
-        const tab = Array.from(this.tabsElement.querySelectorAll<HTMLElement>('.devinspector-tab')).find(el => el.dataset.tabId === tabId);
+        const tab = Array.from(
+          this.tabsElement.querySelectorAll<HTMLElement>('.devinspector-tab')
+        ).find((el) => el.dataset.tabId === tabId);
         const badge = tab?.querySelector('.devinspector-tab-badge');
-        
+
         if (badge) {
           badge.textContent = count.toString();
           (badge as HTMLElement).style.display = count > 0 ? 'inline-block' : 'none';

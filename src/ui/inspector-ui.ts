@@ -29,7 +29,9 @@ export class DevInspectorUI {
   private injectStyles(): void {
     this.styleElement = document.createElement('style');
     const theme = this.inspector.getConfig().theme;
-    const prefersDark = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const prefersDark =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-color-scheme: dark)').matches;
     const resolvedTheme = theme === 'auto' ? (prefersDark ? 'dark' : 'light') : theme;
     this.styleElement.textContent = createStyles(resolvedTheme);
     document.head.appendChild(this.styleElement);
@@ -41,7 +43,7 @@ export class DevInspectorUI {
       id: 'network',
       label: 'Network',
       badge: () => this.inspector.getStorage('network').getSize(),
-      content: this.createNetworkPanel()
+      content: this.createNetworkPanel(),
     };
 
     // Console tab
@@ -49,14 +51,14 @@ export class DevInspectorUI {
       id: 'console',
       label: 'Console',
       badge: () => this.inspector.getStorage('console').getSize(),
-      content: this.createConsolePanel()
+      content: this.createConsolePanel(),
     };
 
     // Performance tab
     const performanceTab: TabConfig = {
       id: 'performance',
       label: 'Performance',
-      content: this.createPerformancePanel()
+      content: this.createPerformancePanel(),
     };
 
     // Errors tab
@@ -64,7 +66,7 @@ export class DevInspectorUI {
       id: 'errors',
       label: 'Errors',
       badge: () => this.inspector.getStorage('error').getSize(),
-      content: this.createErrorsPanel()
+      content: this.createErrorsPanel(),
     };
 
     this.mainPanel.addTab(networkTab);
@@ -221,7 +223,9 @@ export class DevInspectorUI {
   }
 
   private updateNetworkEntry(panel: HTMLElement, response: any): void {
-    const entry = Array.from(panel.querySelectorAll<HTMLElement>('[data-request-id]')).find(el => el.dataset.requestId === String(response.id));
+    const entry = Array.from(panel.querySelectorAll<HTMLElement>('[data-request-id]')).find(
+      (el) => el.dataset.requestId === String(response.id)
+    );
     if (!entry) return;
 
     const status = entry.querySelector('.devinspector-status');
@@ -289,15 +293,17 @@ export class DevInspectorUI {
   }
 
   private formatConsoleArgs(args: any[]): string {
-    return args.map(arg => {
-      if (typeof arg === 'string') {
-        return arg;
-      } else if (arg && typeof arg === 'object') {
-        return JSON.stringify(arg, null, 2);
-      } else {
-        return String(arg);
-      }
-    }).join(' ');
+    return args
+      .map((arg) => {
+        if (typeof arg === 'string') {
+          return arg;
+        } else if (arg && typeof arg === 'object') {
+          return JSON.stringify(arg, null, 2);
+        } else {
+          return String(arg);
+        }
+      })
+      .join(' ');
   }
 
   show(): void {
@@ -319,7 +325,7 @@ export class DevInspectorUI {
   destroy(): void {
     this.floatingWidget.destroy();
     this.mainPanel.destroy();
-    
+
     if (this.styleElement && this.styleElement.parentNode) {
       this.styleElement.parentNode.removeChild(this.styleElement);
     }

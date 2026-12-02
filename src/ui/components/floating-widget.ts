@@ -27,7 +27,7 @@ export class FloatingWidget {
     widget.className = 'devinspector-floating-widget';
     widget.innerHTML = '🔍';
     widget.title = 'DevInspector - Click to toggle, drag to move';
-    
+
     return widget;
   }
 
@@ -69,11 +69,11 @@ export class FloatingWidget {
   private handleMouseDown(e: MouseEvent): void {
     e.preventDefault();
     this.isDragging = true;
-    
+
     const rect = this.element.getBoundingClientRect();
     this.dragOffset = {
       x: e.clientX - rect.left,
-      y: e.clientY - rect.top
+      y: e.clientY - rect.top,
     };
 
     this.element.style.cursor = 'grabbing';
@@ -84,17 +84,17 @@ export class FloatingWidget {
     if (!this.isDragging) return;
 
     e.preventDefault();
-    
+
     const x = e.clientX - this.dragOffset.x;
     const y = e.clientY - this.dragOffset.y;
-    
+
     // Keep widget within viewport
     const maxX = window.innerWidth - this.element.offsetWidth;
     const maxY = window.innerHeight - this.element.offsetHeight;
-    
+
     const clampedX = Math.max(0, Math.min(x, maxX));
     const clampedY = Math.max(0, Math.min(y, maxY));
-    
+
     this.element.style.left = `${clampedX}px`;
     this.element.style.top = `${clampedY}px`;
     this.element.style.right = 'auto';
@@ -103,11 +103,11 @@ export class FloatingWidget {
 
   private handleMouseUp(): void {
     if (!this.isDragging) return;
-    
+
     this.isDragging = false;
     this.element.style.cursor = 'pointer';
     this.element.style.zIndex = '999998';
-    
+
     // Snap to nearest edge
     this.snapToEdge();
   }
@@ -116,25 +116,26 @@ export class FloatingWidget {
     const rect = this.element.getBoundingClientRect();
     const centerX = rect.left + rect.width / 2;
     const centerY = rect.top + rect.height / 2;
-    
+
     const windowWidth = window.innerWidth;
     const windowHeight = window.innerHeight;
-    
+
     // Determine which edge is closest
     const distances = {
       left: centerX,
       right: windowWidth - centerX,
       top: centerY,
-      bottom: windowHeight - centerY
+      bottom: windowHeight - centerY,
     };
-    
+
     // Find closest edge using type-safe approach
-    const closestEdge = (Object.entries(distances) as [keyof typeof distances, number][])
-      .reduce((a, b) => a[1] < b[1] ? a : b)[0];
-    
+    const closestEdge = (Object.entries(distances) as [keyof typeof distances, number][]).reduce(
+      (a, b) => (a[1] < b[1] ? a : b)
+    )[0];
+
     // Animate to edge
     const margin = 20;
-    
+
     switch (closestEdge) {
       case 'left':
         this.element.style.left = `${margin}px`;
@@ -156,13 +157,13 @@ export class FloatingWidget {
   private updatePosition(): void {
     const position = this.inspector.getConfig().position;
     const margin = 20;
-    
+
     // Reset positioning
     this.element.style.top = 'auto';
     this.element.style.right = 'auto';
     this.element.style.bottom = 'auto';
     this.element.style.left = 'auto';
-    
+
     switch (position) {
       case 'top-left':
         this.element.style.top = `${margin}px`;
@@ -213,7 +214,7 @@ export class FloatingWidget {
     document.removeEventListener('mouseup', this.boundMouseUp);
 
     // Unsubscribe from all inspector events
-    this.eventUnsubscribers.forEach(unsubscribe => unsubscribe());
+    this.eventUnsubscribers.forEach((unsubscribe) => unsubscribe());
     this.eventUnsubscribers = [];
 
     if (this.element.parentNode) {

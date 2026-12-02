@@ -28,7 +28,10 @@ export interface WebSocketError {
 type WebSocketEventHandler = {
   onConnection?: (connection: WebSocketConnection) => void;
   onMessage?: (message: WebSocketMessage) => void;
-  onStatusChange?: (status: { connectionId: string; status: WebSocketConnection['status'] }) => void;
+  onStatusChange?: (status: {
+    connectionId: string;
+    status: WebSocketConnection['status'];
+  }) => void;
   onError?: (error: WebSocketError) => void;
 };
 
@@ -55,13 +58,13 @@ export class WebSocketMonitor {
     const OriginalWebSocket = this.originalWebSocket;
     if (typeof OriginalWebSocket !== 'function' || this.installed) return;
 
-    const MonitoredWebSocket = function(
+    const MonitoredWebSocket = function (
       url: string | URL,
       protocols?: string | string[]
     ): WebSocket {
       const ws = new OriginalWebSocket(url, protocols) as ExtendedWebSocket;
       const connectionId = generateId();
-      
+
       ws._devinspectorId = connectionId;
       ws._devinspectorUrl = url.toString();
       ws._devinspectorProtocols = protocols;
@@ -72,35 +75,35 @@ export class WebSocketMonitor {
         protocols,
         timestamp: Date.now(),
         readyState: ws.readyState,
-        status: 'connecting'
+        status: 'connecting',
       };
 
       self.connections.set(connectionId, connection);
       self.handlers.onConnection?.(connection);
 
       // Monitor open event
-      ws.addEventListener('open', function() {
+      ws.addEventListener('open', function () {
         const conn = self.connections.get(connectionId);
         if (conn) {
           conn.status = 'open';
           conn.readyState = this.readyState;
-          self.handlers.onStatusChange?.({ 
-            connectionId, 
-            status: 'open' 
+          self.handlers.onStatusChange?.({
+            connectionId,
+            status: 'open',
           });
         }
       });
 
       // Monitor close event
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      ws.addEventListener('close', function(event) {
+      ws.addEventListener('close', function (event) {
         const conn = self.connections.get(connectionId);
         if (conn) {
           conn.status = 'closed';
           conn.readyState = this.readyState;
-          self.handlers.onStatusChange?.({ 
-            connectionId, 
-            status: 'closed' 
+          self.handlers.onStatusChange?.({
+            connectionId,
+            status: 'closed',
           });
         }
         self.connections.delete(connectionId);
@@ -108,58 +111,58 @@ export class WebSocketMonitor {
 
       // Monitor error event
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      ws.addEventListener('error', function(event) {
+      ws.addEventListener('error', function (event) {
         const error: WebSocketError = {
           id: generateId(),
           connectionId,
           message: 'WebSocket error occurred',
-          timestamp: Date.now()
+          timestamp: Date.now(),
         };
         self.handlers.onError?.(error);
       });
 
       // Monitor incoming messages
-      ws.addEventListener('message', function(event) {
+      ws.addEventListener('message', function (event) {
         const message: WebSocketMessage = {
           id: generateId(),
           connectionId,
           type: 'received',
           data: self.parseMessageData(event.data),
           timestamp: Date.now(),
-          size: self.calculateMessageSize(event.data)
+          size: self.calculateMessageSize(event.data),
         };
         self.handlers.onMessage?.(message);
       });
 
       // Intercept send method
       const originalSend = ws.send.bind(ws);
-      ws.send = function(data: string | ArrayBufferLike | Blob | ArrayBufferView) {
+      ws.send = function (data: string | ArrayBufferLike | Blob | ArrayBufferView) {
         const message: WebSocketMessage = {
           id: generateId(),
           connectionId,
           type: 'sent',
           data: self.parseMessageData(data),
           timestamp: Date.now(),
-          size: self.calculateMessageSize(data)
+          size: self.calculateMessageSize(data),
         };
         self.handlers.onMessage?.(message);
-        
+
         return originalSend(data);
       };
 
       // Intercept close method
       const originalClose = ws.close.bind(ws);
-      ws.close = function(code?: number, reason?: string) {
+      ws.close = function (code?: number, reason?: string) {
         const conn = self.connections.get(connectionId);
         if (conn) {
           conn.status = 'closing';
           conn.readyState = this.readyState;
-          self.handlers.onStatusChange?.({ 
-            connectionId, 
-            status: 'closing' 
+          self.handlers.onStatusChange?.({
+            connectionId,
+            status: 'closing',
           });
         }
-        
+
         return originalClose(code, reason);
       };
 
@@ -193,19 +196,19 @@ export class WebSocketMonitor {
         return data.length > 10000 ? data.substring(0, 10000) + '...' : data;
       }
     }
-    
+
     if (data instanceof ArrayBuffer) {
       return `[ArrayBuffer: ${data.byteLength} bytes]`;
     }
-    
+
     if (data instanceof Blob) {
       return `[Blob: ${data.size} bytes, type: ${data.type}]`;
     }
-    
+
     if (ArrayBuffer.isView(data)) {
       return `[ArrayBufferView: ${data.byteLength} bytes]`;
     }
-    
+
     return data;
   }
 
@@ -213,19 +216,19 @@ export class WebSocketMonitor {
     if (typeof data === 'string') {
       return new Blob([data]).size;
     }
-    
+
     if (data instanceof ArrayBuffer) {
       return data.byteLength;
     }
-    
+
     if (data instanceof Blob) {
       return data.size;
     }
-    
+
     if (ArrayBuffer.isView(data)) {
       return data.byteLength;
     }
-    
+
     return 0;
   }
 

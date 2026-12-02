@@ -15,7 +15,13 @@ export default [
     // their monitors and UI) passes console arguments, XHR/fetch/WebSocket objects and
     // storage entries around as `any`. It is kept for compatibility, not developed
     // further; the default inspector (src/enhanced-simple.ts and src/core) is fully checked.
-    files: ['src/core/inspector.ts', 'src/core/utils.ts', 'src/simple-inspector.ts', 'src/monitors/**/*.ts', 'src/ui/**/*.ts'],
+    files: [
+      'src/core/inspector.ts',
+      'src/core/utils.ts',
+      'src/simple-inspector.ts',
+      'src/monitors/**/*.ts',
+      'src/ui/**/*.ts',
+    ],
     rules: {
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',

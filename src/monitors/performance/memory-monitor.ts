@@ -39,12 +39,12 @@ export class MemoryMonitor {
       console.warn('Performance.memory is not supported in this browser');
       return;
     }
-    
+
     if (this.intervalId !== null) return;
-    
+
     // Initial reading
     this.measure();
-    
+
     // Set up interval
     this.intervalId = window.setInterval(() => {
       this.measure();
@@ -60,32 +60,32 @@ export class MemoryMonitor {
 
   private measure(): void {
     if (!performance.memory) return;
-    
+
     const { usedJSHeapSize, totalJSHeapSize, jsHeapSizeLimit } = performance.memory;
     const percentUsed = (usedJSHeapSize / jsHeapSizeLimit) * 100;
-    
+
     const data: MemoryData = {
       usedJSHeapSize,
       totalJSHeapSize,
       jsHeapSizeLimit,
       timestamp: Date.now(),
-      percentUsed
+      percentUsed,
     };
-    
+
     this.callback(data);
   }
 
   getCurrentMemory(): MemoryData | null {
     if (!this.isSupported || !performance.memory) return null;
-    
+
     const { usedJSHeapSize, totalJSHeapSize, jsHeapSizeLimit } = performance.memory;
-    
+
     return {
       usedJSHeapSize,
       totalJSHeapSize,
       jsHeapSizeLimit,
       timestamp: Date.now(),
-      percentUsed: (usedJSHeapSize / jsHeapSizeLimit) * 100
+      percentUsed: (usedJSHeapSize / jsHeapSizeLimit) * 100,
     };
   }
 

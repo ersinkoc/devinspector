@@ -9,9 +9,18 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const dist = dirname(require.resolve('@oxog/devinspector'));
 const files = readdirSync(dist).filter((name) => /\.(c?js)$/.test(name) && !name.includes('.min.'));
-const reads = files.filter((name) => readFileSync(join(dist, name), 'utf8').includes('return process.env.NODE_ENV'));
-assert.ok(reads.length >= 3, `expected the ESM, CJS and UMD builds to read process.env.NODE_ENV, found: ${reads.join(', ')}`);
+const reads = files.filter((name) =>
+  readFileSync(join(dist, name), 'utf8').includes('return process.env.NODE_ENV')
+);
+assert.ok(
+  reads.length >= 3,
+  `expected the ESM, CJS and UMD builds to read process.env.NODE_ENV, found: ${reads.join(', ')}`
+);
 for (const name of files) {
-  assert.doesNotMatch(readFileSync(join(dist, name), 'utf8'), /return "development"/, `${name} has NODE_ENV baked in`);
+  assert.doesNotMatch(
+    readFileSync(join(dist, name), 'utf8'),
+    /return "development"/,
+    `${name} has NODE_ENV baked in`
+  );
 }
 console.log('NODE_ENV kept in the builds ok');

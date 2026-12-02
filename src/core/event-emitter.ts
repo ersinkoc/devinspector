@@ -16,10 +16,7 @@ export class EventEmitter<Events extends Record<string, any> = Record<string, an
     this.captureRejections = options.captureRejections ?? false;
   }
 
-  on<K extends keyof Events>(
-    event: K,
-    listener: EventListener<Events[K]>
-  ): EventUnsubscribe {
+  on<K extends keyof Events>(event: K, listener: EventListener<Events[K]>): EventUnsubscribe {
     if (!this.events.has(event)) {
       this.events.set(event, new Set());
     }
@@ -43,10 +40,7 @@ export class EventEmitter<Events extends Record<string, any> = Record<string, an
     };
   }
 
-  once<K extends keyof Events>(
-    event: K,
-    listener: EventListener<Events[K]>
-  ): EventUnsubscribe {
+  once<K extends keyof Events>(event: K, listener: EventListener<Events[K]>): EventUnsubscribe {
     const wrappedListener = (data: Events[K]) => {
       unsubscribe();
       listener(data);
@@ -56,14 +50,17 @@ export class EventEmitter<Events extends Record<string, any> = Record<string, an
     return unsubscribe;
   }
 
-  emit<K extends keyof Events>(event: K, ...args: Events[K] extends void ? [] : [Events[K]]): boolean {
+  emit<K extends keyof Events>(
+    event: K,
+    ...args: Events[K] extends void ? [] : [Events[K]]
+  ): boolean {
     const listeners = this.events.get(event);
     if (!listeners || listeners.size === 0) {
       return false;
     }
 
     const data = args[0];
-    listeners.forEach(listener => {
+    listeners.forEach((listener) => {
       try {
         listener(data);
       } catch (error) {

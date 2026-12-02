@@ -1,8 +1,4 @@
-import {
-  formatBytes,
-  generateId,
-  createWorkerScript
-} from '../../src/core/utils';
+import { formatBytes, generateId, createWorkerScript } from '../../src/core/utils';
 
 describe('Utils', () => {
   describe('generateId', () => {
@@ -61,7 +57,9 @@ describe('Utils', () => {
     });
 
     it('should handle Error objects in catch block', () => {
-      const fn = () => { throw new Error('test error'); };
+      const fn = () => {
+        throw new Error('test error');
+      };
       const script = createWorkerScript(fn);
 
       // Should check for Error instance before accessing .message and .stack
@@ -71,8 +69,10 @@ describe('Utils', () => {
     });
 
     it('should handle non-Error throws in catch block', () => {
-      // eslint-disable-next-line @typescript-eslint/only-throw-error -- covers non-Error throws
-      const fn = () => { throw 'string error'; };
+      const fn = () => {
+        // eslint-disable-next-line @typescript-eslint/only-throw-error -- covers non-Error throws
+        throw 'string error';
+      };
       const script = createWorkerScript(fn);
 
       // Should convert non-Error to string

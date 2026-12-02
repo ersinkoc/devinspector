@@ -125,11 +125,11 @@ export function deepClone<T>(obj: T): T {
   }
 
   if (obj instanceof Array) {
-    return obj.map(item => deepClone(item)) as any;
+    return obj.map((item) => deepClone(item)) as any;
   }
 
   if (obj instanceof Set) {
-    return new Set(Array.from(obj).map(item => deepClone(item))) as any;
+    return new Set(Array.from(obj).map((item) => deepClone(item))) as any;
   }
 
   if (obj instanceof Map) {
@@ -198,29 +198,33 @@ export function isCircularReference(obj: any, seen = new WeakSet()): boolean {
 
 export function safeStringify(obj: any, indent?: number): string {
   const seen = new WeakSet();
-  
-  return JSON.stringify(obj, (key, value) => {
-    if (typeof value === 'object' && value !== null) {
-      if (seen.has(value)) {
-        return '[Circular]';
+
+  return JSON.stringify(
+    obj,
+    (key, value) => {
+      if (typeof value === 'object' && value !== null) {
+        if (seen.has(value)) {
+          return '[Circular]';
+        }
+        seen.add(value);
       }
-      seen.add(value);
-    }
-    
-    if (typeof value === 'function') {
-      return value.toString();
-    }
-    
-    if (value instanceof Error) {
-      return {
-        name: value.name,
-        message: value.message,
-        stack: value.stack
-      };
-    }
-    
-    return value;
-  }, indent);
+
+      if (typeof value === 'function') {
+        return value.toString();
+      }
+
+      if (value instanceof Error) {
+        return {
+          name: value.name,
+          message: value.message,
+          stack: value.stack,
+        };
+      }
+
+      return value;
+    },
+    indent
+  );
 }
 
 export function getStackTrace(error?: Error): string[] {
@@ -228,8 +232,8 @@ export function getStackTrace(error?: Error): string[] {
   return stack
     .split('\n')
     .slice(1)
-    .map(line => line.trim())
-    .filter(line => line.startsWith('at '));
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith('at '));
 }
 
 export function parseStackFrame(frame: string): {
@@ -239,18 +243,18 @@ export function parseStackFrame(frame: string): {
   columnNumber?: number;
 } | null {
   const match = frame.match(/at\s+(?:(.+?)\s+\()?(.+?):(\d+):(\d+)\)?$/);
-  
+
   if (!match) {
     return null;
   }
 
   const [, functionName, fileName, lineNumber, columnNumber] = match;
-  
+
   return {
     functionName: functionName || '<anonymous>',
     fileName: fileName || '<unknown>',
     lineNumber: parseInt(lineNumber || '0', 10),
-    columnNumber: parseInt(columnNumber || '0', 10)
+    columnNumber: parseInt(columnNumber || '0', 10),
   };
 }
 

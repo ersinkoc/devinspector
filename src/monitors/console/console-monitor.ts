@@ -19,43 +19,46 @@ export class ConsoleMonitor {
   constructor(inspector: DevInspector) {
     this.inspector = inspector;
     this.formatter = new LogFormatter();
-    
-    this.interceptor = new ConsoleInterceptor({
-      onLog: this.handleLog.bind(this),
-      onClear: this.handleClear.bind(this)
-    }, inspector.getConfig().captureStackTraces);
+
+    this.interceptor = new ConsoleInterceptor(
+      {
+        onLog: this.handleLog.bind(this),
+        onClear: this.handleClear.bind(this),
+      },
+      inspector.getConfig().captureStackTraces
+    );
   }
 
   start(): void {
     if (this.isActive) return;
-    
+
     this.interceptor.install();
     this.setupCommandExecution();
-    
+
     this.isActive = true;
   }
 
   stop(): void {
     if (!this.isActive) return;
-    
+
     this.interceptor.uninstall();
-    
+
     this.isActive = false;
   }
 
   private handleLog(entry: ConsoleEntry): void {
     const storage = this.inspector.getStorage('console');
     storage.push(entry);
-    
+
     this.inspector.getEvents().emit('console:log', entry);
-    
+
     // Check for errors
     if (entry.level === 'error') {
       this.inspector.getEvents().emit('error:caught', {
         message: this.formatter.formatArgs(entry.args),
         stack: entry.stack,
         timestamp: entry.timestamp,
-        source: 'console'
+        source: 'console',
       });
     }
   }
@@ -63,7 +66,7 @@ export class ConsoleMonitor {
   private handleClear(): void {
     const storage = this.inspector.getStorage('console');
     storage.clear();
-    
+
     this.inspector.getEvents().emit('console:clear');
   }
 
@@ -78,7 +81,7 @@ export class ConsoleMonitor {
     // Add to history
     this.commandHistory.push(command);
     this.historyIndex = this.commandHistory.length;
-    
+
     // Log the command
     const commandEntry: ConsoleEntry = {
       id: `cmd-${Date.now()}`,
@@ -86,17 +89,17 @@ export class ConsoleMonitor {
       args: [`> ${command}`],
       formattedArgs: [`> ${command}`],
       timestamp: Date.now(),
-      groupLevel: 0
+      groupLevel: 0,
     };
-    
+
     this.handleLog(commandEntry);
-    
+
     // Execute the command
     try {
       // SECURITY WARNING: Executing arbitrary code. This should only be used in development.
       // Use Function constructor instead of eval for better security and scope control
       // Note: This still allows code execution - ensure this feature is properly controlled
-      const AsyncFunction = Object.getPrototypeOf(async function(){}).constructor;
+      const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
       const executionFn = new AsyncFunction('return (' + command + ')');
       const result = await executionFn.call(window);
 
@@ -107,9 +110,9 @@ export class ConsoleMonitor {
           args: [result],
           formattedArgs: this.formatter.formatArgs([result]),
           timestamp: Date.now(),
-          groupLevel: 0
+          groupLevel: 0,
         };
-        
+
         this.handleLog(resultEntry);
       }
     } catch (error: any) {
@@ -120,9 +123,9 @@ export class ConsoleMonitor {
         formattedArgs: this.formatter.formatArgs([error]),
         timestamp: Date.now(),
         groupLevel: 0,
-        stack: error.stack?.split('\n')
+        stack: error.stack?.split('\n'),
       };
-      
+
       this.handleLog(errorEntry);
     }
   }
@@ -146,15 +149,15 @@ export class ConsoleMonitor {
   filterLogs(filter: ConsoleFilter): ConsoleEntry[] {
     const storage = this.inspector.getStorage('console');
     const logs = storage.getAll() as ConsoleEntry[];
-    
-    return logs.filter(log => {
+
+    return logs.filter((log) => {
       // Filter by level
       if (filter.levels && filter.levels.length > 0) {
         if (!filter.levels.includes(log.level)) {
           return false;
         }
       }
-      
+
       // Filter by search
       if (filter.search) {
         const searchLower = filter.search.toLowerCase();
@@ -163,33 +166,35 @@ export class ConsoleMonitor {
           return false;
         }
       }
-      
+
       // Filter by source
       if (filter.source && log.source?.file) {
         if (!log.source.file.includes(filter.source)) {
           return false;
         }
       }
-      
+
       return true;
     });
   }
 
   exportLogs(format: 'json' | 'text' = 'json'): string {
     const logs = this.inspector.getStorage('console').getAll() as ConsoleEntry[];
-    
+
     if (format === 'json') {
       return JSON.stringify(logs, null, 2);
     }
-    
+
     // Text format
-    return logs.map(log => {
-      const timestamp = new Date(log.timestamp).toISOString();
-      const level = log.level.toUpperCase().padEnd(5);
-      const args = this.formatter.formatArgsAsText(log.formattedArgs);
-      const source = log.source ? ` [${log.source.file}:${log.source.line}]` : '';
-      
-      return `[${timestamp}] ${level} ${args}${source}`;
-    }).join('\n');
+    return logs
+      .map((log) => {
+        const timestamp = new Date(log.timestamp).toISOString();
+        const level = log.level.toUpperCase().padEnd(5);
+        const args = this.formatter.formatArgsAsText(log.formattedArgs);
+        const source = log.source ? ` [${log.source.file}:${log.source.line}]` : '';
+
+        return `[${timestamp}] ${level} ${args}${source}`;
+      })
+      .join('\n');
   }
 }

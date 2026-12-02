@@ -12,7 +12,11 @@ ssr.destroy();
 const { JSDOM } = createRequire(join(process.env.PACKAGE_ROOT, 'package.json'))('jsdom');
 const { window } = new JSDOM('<!doctype html><body></body>', { url: 'https://app.test/' });
 for (const key of ['window', 'document', 'XMLHttpRequest', 'KeyboardEvent', 'Event']) {
-  Object.defineProperty(globalThis, key, { value: key === 'window' ? window : window[key], configurable: true, writable: true });
+  Object.defineProperty(globalThis, key, {
+    value: key === 'window' ? window : window[key],
+    configurable: true,
+    writable: true,
+  });
 }
 const baseFetch = async () => new Response('{"ok":true}', { status: 200 });
 window.fetch = baseFetch;
@@ -24,7 +28,7 @@ class MyPlugin extends BasePlugin {
   name = 'my-plugin';
   version = '1.0.0';
   async onInstall() {
-    this.events.on('network:request', request => seen.push(request.url));
+    this.events.on('network:request', (request) => seen.push(request.url));
   }
 }
 const issues = [];
@@ -33,20 +37,28 @@ const inspector = new DevInspector({
   position: 'bottom-right',
   theme: 'auto',
   hotkeys: { toggle: 'ctrl+shift+d', minimize: 'ctrl+shift+m' },
-  features: { network: true, console: true, performance: true, errors: true, state: true, dom: true, storage: true },
+  features: {
+    network: true,
+    console: true,
+    performance: true,
+    errors: true,
+    state: true,
+    dom: true,
+    storage: true,
+  },
   maxNetworkEntries: 1000,
   maxConsoleEntries: 500,
   captureStackTraces: true,
   networkFilters: { hideAssets: false, hideCached: false },
-  onError: error => issues.push(error),
-  onPerformanceIssue: issue => issues.push(issue),
+  onError: (error) => issues.push(error),
+  onPerformanceIssue: (issue) => issues.push(issue),
 });
 inspector.show();
 assert.equal(window.document.querySelector('.devinspector-panel').style.display, 'flex');
 
 // "API" + "Events"
 const requests = [];
-const unsubscribe = inspector.on('network:request', request => requests.push(request));
+const unsubscribe = inspector.on('network:request', (request) => requests.push(request));
 await inspector.use(new MyPlugin());
 const response = await window.fetch('/api/users');
 assert.deepEqual(await response.json(), { ok: true });

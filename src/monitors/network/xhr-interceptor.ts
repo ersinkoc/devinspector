@@ -36,7 +36,7 @@ export class XHRInterceptor {
     // eslint-disable-next-line @typescript-eslint/no-this-alias
     const self = this;
 
-    XMLHttpRequest.prototype.open = function(
+    XMLHttpRequest.prototype.open = function (
       this: ExtendedXMLHttpRequest,
       method: string,
       url: string | URL,
@@ -48,11 +48,11 @@ export class XHRInterceptor {
       this._devinspectorMethod = method;
       this._devinspectorUrl = url.toString();
       this._devinspectorRequestHeaders = {};
-      
+
       return self.originalOpen.apply(this, [method, url, async, username, password] as any);
     };
 
-    XMLHttpRequest.prototype.setRequestHeader = function(
+    XMLHttpRequest.prototype.setRequestHeader = function (
       this: ExtendedXMLHttpRequest,
       name: string,
       value: string
@@ -60,11 +60,11 @@ export class XHRInterceptor {
       if (this._devinspectorRequestHeaders) {
         this._devinspectorRequestHeaders[name] = value;
       }
-      
+
       return self.originalSetRequestHeader.apply(this, [name, value]);
     };
 
-    XMLHttpRequest.prototype.send = function(
+    XMLHttpRequest.prototype.send = function (
       this: ExtendedXMLHttpRequest,
       body?: Document | XMLHttpRequestBodyInit | null
     ): void {
@@ -78,7 +78,7 @@ export class XHRInterceptor {
         headers: this._devinspectorRequestHeaders || {},
         body: this._devinspectorRequestBody,
         timestamp: Date.now(),
-        type: 'xhr'
+        type: 'xhr',
       };
 
       self.handlers.onRequest?.(request);
@@ -90,7 +90,7 @@ export class XHRInterceptor {
             self.handlers.onProgress!({
               id: this._devinspectorId!,
               loaded: event.loaded,
-              total: event.total
+              total: event.total,
             });
           }
         });
@@ -103,16 +103,16 @@ export class XHRInterceptor {
             self.handlers.onProgress!({
               id: this._devinspectorId!,
               loaded: event.loaded,
-              total: event.total
+              total: event.total,
             });
           }
         });
       }
 
       // Handle load event
-      this.addEventListener('load', function(this: ExtendedXMLHttpRequest) {
+      this.addEventListener('load', function (this: ExtendedXMLHttpRequest) {
         const duration = performance.now() - this._devinspectorStartTime!;
-        
+
         const responseHeaders = self.parseResponseHeaders(this.getAllResponseHeaders());
         const responseBody = self.extractResponseBody(this);
         const size = self.calculateSize(responseBody, responseHeaders);
@@ -126,40 +126,40 @@ export class XHRInterceptor {
           size,
           duration,
           timestamp: Date.now(),
-          fromCache: duration < 5
+          fromCache: duration < 5,
         };
 
         self.handlers.onResponse?.(response);
       });
 
       // Handle error event
-      this.addEventListener('error', function(this: ExtendedXMLHttpRequest) {
+      this.addEventListener('error', function (this: ExtendedXMLHttpRequest) {
         const error: NetworkError = {
           id: this._devinspectorId!,
           message: 'Network request failed',
-          timestamp: Date.now()
+          timestamp: Date.now(),
         };
 
         self.handlers.onError?.(error);
       });
 
       // Handle timeout event
-      this.addEventListener('timeout', function(this: ExtendedXMLHttpRequest) {
+      this.addEventListener('timeout', function (this: ExtendedXMLHttpRequest) {
         const error: NetworkError = {
           id: this._devinspectorId!,
           message: `Request timeout after ${this.timeout}ms`,
-          timestamp: Date.now()
+          timestamp: Date.now(),
         };
 
         self.handlers.onError?.(error);
       });
 
       // Handle abort event
-      this.addEventListener('abort', function(this: ExtendedXMLHttpRequest) {
+      this.addEventListener('abort', function (this: ExtendedXMLHttpRequest) {
         const error: NetworkError = {
           id: this._devinspectorId!,
           message: 'Request aborted',
-          timestamp: Date.now()
+          timestamp: Date.now(),
         };
 
         self.handlers.onError?.(error);
@@ -171,7 +171,7 @@ export class XHRInterceptor {
     this.installed = {
       open: XMLHttpRequest.prototype.open,
       send: XMLHttpRequest.prototype.send,
-      setRequestHeader: XMLHttpRequest.prototype.setRequestHeader
+      setRequestHeader: XMLHttpRequest.prototype.setRequestHeader,
     };
   }
 
@@ -181,17 +181,18 @@ export class XHRInterceptor {
     // Only restore methods that nobody has wrapped since we installed ours.
     if (proto.open === this.installed.open) proto.open = this.originalOpen;
     if (proto.send === this.installed.send) proto.send = this.originalSend;
-    if (proto.setRequestHeader === this.installed.setRequestHeader) proto.setRequestHeader = this.originalSetRequestHeader;
+    if (proto.setRequestHeader === this.installed.setRequestHeader)
+      proto.setRequestHeader = this.originalSetRequestHeader;
     this.installed = null;
   }
 
   private sanitizeBody(body: any): any {
     if (!body) return undefined;
-    
+
     if (typeof body === 'string') {
       return body.length > 10000 ? body.substring(0, 10000) + '...' : body;
     }
-    
+
     if (body instanceof FormData) {
       const entries: Record<string, any> = {};
       body.forEach((value, key) => {
@@ -203,47 +204,47 @@ export class XHRInterceptor {
       });
       return { type: 'FormData', entries };
     }
-    
+
     if (body instanceof ArrayBuffer) {
       return `[ArrayBuffer: ${body.byteLength} bytes]`;
     }
-    
+
     if (body instanceof Blob) {
       return `[Blob: ${body.size} bytes, type: ${body.type}]`;
     }
-    
+
     if (body instanceof Document) {
       return '[Document]';
     }
-    
+
     return body;
   }
 
   private parseResponseHeaders(headersString: string): Record<string, string> {
     const headers: Record<string, string> = {};
-    
+
     if (!headersString) return headers;
-    
+
     const lines = headersString.trim().split(/[\r\n]+/);
-    lines.forEach(line => {
+    lines.forEach((line) => {
       const parts = line.split(': ');
       const key = parts.shift();
       if (key) {
         headers[key] = parts.join(': ');
       }
     });
-    
+
     return headers;
   }
 
   private extractResponseBody(xhr: XMLHttpRequest): any {
     try {
       const contentType = xhr.getResponseHeader('content-type') || '';
-      
+
       if (xhr.responseType === 'json' && xhr.response) {
         return xhr.response;
       }
-      
+
       if (xhr.responseType === 'arraybuffer' && xhr.response) {
         return `[ArrayBuffer: ${xhr.response.byteLength} bytes]`;
       }
@@ -251,11 +252,11 @@ export class XHRInterceptor {
       if (xhr.responseType === 'blob' && xhr.response) {
         return `[Blob: ${xhr.response.size} bytes, type: ${xhr.response.type}]`;
       }
-      
+
       if (xhr.responseType === 'document') {
         return '[Document]';
       }
-      
+
       if (xhr.responseText) {
         if (contentType.includes('application/json')) {
           try {
@@ -264,11 +265,11 @@ export class XHRInterceptor {
             return xhr.responseText;
           }
         }
-        return xhr.responseText.length > 10000 
-          ? xhr.responseText.substring(0, 10000) + '...' 
+        return xhr.responseText.length > 10000
+          ? xhr.responseText.substring(0, 10000) + '...'
           : xhr.responseText;
       }
-      
+
       return null;
     } catch (error) {
       return '[Unable to read response]';
@@ -280,11 +281,11 @@ export class XHRInterceptor {
     if (contentLength) {
       return parseInt(contentLength, 10);
     }
-    
+
     if (typeof body === 'string') {
       return new Blob([body]).size;
     }
-    
+
     if (body && typeof body === 'object') {
       try {
         return new Blob([JSON.stringify(body)]).size;
@@ -292,7 +293,7 @@ export class XHRInterceptor {
         return 0;
       }
     }
-    
+
     return 0;
   }
 }

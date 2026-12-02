@@ -53,7 +53,7 @@ export class ErrorTracker {
       /Network request failed/,
       /Failed to fetch/,
       /Load failed/,
-      /Script error/
+      /Script error/,
     ];
   }
 
@@ -61,14 +61,17 @@ export class ErrorTracker {
     this.ignorePatterns.push(pattern);
   }
 
-  trackError(error: Error | ErrorEvent | PromiseRejectionEvent, type: 'error' | 'unhandledRejection' = 'error'): void {
+  trackError(
+    error: Error | ErrorEvent | PromiseRejectionEvent,
+    type: 'error' | 'unhandledRejection' = 'error'
+  ): void {
     // Avoid tracking the same error multiple times
     if (error instanceof Error && this.seenErrors.has(error)) {
       return;
     }
 
     const errorInfo = this.createErrorInfo(error, type);
-    
+
     // Check if error should be ignored
     if (this.shouldIgnoreError(errorInfo)) {
       return;
@@ -86,7 +89,10 @@ export class ErrorTracker {
     this.callback(errorInfo);
   }
 
-  private createErrorInfo(error: Error | ErrorEvent | PromiseRejectionEvent, type: 'error' | 'unhandledRejection'): ErrorInfo {
+  private createErrorInfo(
+    error: Error | ErrorEvent | PromiseRejectionEvent,
+    type: 'error' | 'unhandledRejection'
+  ): ErrorInfo {
     let message = '';
     let stack: string[] = [];
     let source: string | undefined;
@@ -96,28 +102,30 @@ export class ErrorTracker {
 
     if (error instanceof Error) {
       message = error.message || error.toString();
-      stack = error.stack ? error.stack.split('\n').map(line => line.trim()) : [];
+      stack = error.stack ? error.stack.split('\n').map((line) => line.trim()) : [];
       errorObject = {
         name: error.name,
         message: error.message,
-        stack: error.stack
+        stack: error.stack,
       };
     } else if ('message' in error && error instanceof ErrorEvent) {
       message = error.message;
       source = error.filename;
       lineno = error.lineno;
       colno = error.colno;
-      
+
       if (error.error) {
-        stack = error.error.stack ? error.error.stack.split('\n').map((line: string) => line.trim()) : [];
+        stack = error.error.stack
+          ? error.error.stack.split('\n').map((line: string) => line.trim())
+          : [];
         errorObject = error.error;
       }
     } else if ('reason' in error && error instanceof PromiseRejectionEvent) {
       const reason = error.reason;
-      
+
       if (reason instanceof Error) {
         message = reason.message || reason.toString();
-        stack = reason.stack ? reason.stack.split('\n').map(line => line.trim()) : [];
+        stack = reason.stack ? reason.stack.split('\n').map((line) => line.trim()) : [];
         errorObject = reason;
       } else {
         message = String(reason);
@@ -127,8 +135,8 @@ export class ErrorTracker {
 
     // Parse stack frames
     const stackFrames = stack
-      .map(frame => parseStackFrame(frame))
-      .filter(frame => frame !== null) as ErrorInfo['stackFrames'];
+      .map((frame) => parseStackFrame(frame))
+      .filter((frame) => frame !== null) as ErrorInfo['stackFrames'];
 
     const errorInfo: ErrorInfo = {
       id: generateId(),
@@ -143,7 +151,7 @@ export class ErrorTracker {
       userAgent: navigator.userAgent,
       url: window.location.href,
       errorObject,
-      count: 1
+      count: 1,
     };
 
     return errorInfo;
@@ -163,11 +171,12 @@ export class ErrorTracker {
     }
 
     // Ignore errors from browser extensions
-    if (errorInfo.source && (
-      errorInfo.source.includes('extension://') ||
-      errorInfo.source.includes('chrome-extension://') ||
-      errorInfo.source.includes('moz-extension://')
-    )) {
+    if (
+      errorInfo.source &&
+      (errorInfo.source.includes('extension://') ||
+        errorInfo.source.includes('chrome-extension://') ||
+        errorInfo.source.includes('moz-extension://'))
+    ) {
       return true;
     }
 
@@ -176,9 +185,9 @@ export class ErrorTracker {
 
   private groupError(errorInfo: ErrorInfo): ErrorGroup {
     const fingerprint = this.generateFingerprint(errorInfo);
-    
+
     let group = this.groups.get(fingerprint);
-    
+
     if (!group) {
       group = {
         id: generateId(),
@@ -187,7 +196,7 @@ export class ErrorTracker {
         count: 0,
         firstSeen: errorInfo.timestamp,
         lastSeen: errorInfo.timestamp,
-        errors: []
+        errors: [],
       };
       this.groups.set(fingerprint, group);
     }
@@ -206,10 +215,7 @@ export class ErrorTracker {
 
   private generateFingerprint(errorInfo: ErrorInfo): string {
     // Create a fingerprint based on error characteristics
-    const parts: string[] = [
-      errorInfo.type,
-      this.normalizeMessage(errorInfo.message)
-    ];
+    const parts: string[] = [errorInfo.type, this.normalizeMessage(errorInfo.message)];
 
     // Add top stack frame if available
     if (errorInfo.stackFrames && errorInfo.stackFrames.length > 0) {
@@ -229,24 +235,25 @@ export class ErrorTracker {
 
   private normalizeMessage(message: string): string {
     // Remove dynamic parts from error messages for better grouping
-    return message
-      // Remove URLs
-      .replace(/https?:\/\/[^\s]+/g, '<URL>')
-      // Remove numbers
-      .replace(/\b\d+\b/g, '<NUM>')
-      // Remove UUIDs
-      .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<UUID>')
-      // Remove quotes content
-      .replace(/"[^"]*"/g, '"<STRING>"')
-      .replace(/'[^']*'/g, "'<STRING>'")
-      // Normalize whitespace
-      .replace(/\s+/g, ' ')
-      .trim();
+    return (
+      message
+        // Remove URLs
+        .replace(/https?:\/\/[^\s]+/g, '<URL>')
+        // Remove numbers
+        .replace(/\b\d+\b/g, '<NUM>')
+        // Remove UUIDs
+        .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<UUID>')
+        // Remove quotes content
+        .replace(/"[^"]*"/g, '"<STRING>"')
+        .replace(/'[^']*'/g, "'<STRING>'")
+        // Normalize whitespace
+        .replace(/\s+/g, ' ')
+        .trim()
+    );
   }
 
   getGroups(): ErrorGroup[] {
-    return Array.from(this.groups.values())
-      .sort((a, b) => b.lastSeen - a.lastSeen);
+    return Array.from(this.groups.values()).sort((a, b) => b.lastSeen - a.lastSeen);
   }
 
   getGroup(groupId: string): ErrorGroup | undefined {
@@ -274,7 +281,7 @@ export class ErrorTracker {
 
     for (const group of this.groups.values()) {
       totalErrors += group.count;
-      
+
       for (const error of group.errors) {
         errorsByType[error.type] = (errorsByType[error.type] || 0) + 1;
         recentErrors.push(error);
@@ -288,7 +295,7 @@ export class ErrorTracker {
       totalErrors,
       totalGroups: this.groups.size,
       errorsByType,
-      recentErrors: recentErrors.slice(0, 10)
+      recentErrors: recentErrors.slice(0, 10),
     };
   }
 }

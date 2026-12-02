@@ -18,8 +18,11 @@ describe('without a DOM (SSR / Node)', () => {
     simple.destroy();
 
     const errors: unknown[] = [];
-    const legacy = new OriginalDevInspector({ enabled: true, onError: error => errors.push(error) });
-    await new Promise(resolve => setTimeout(resolve, 10));
+    const legacy = new OriginalDevInspector({
+      enabled: true,
+      onError: (error) => errors.push(error),
+    });
+    await new Promise((resolve) => setTimeout(resolve, 10));
     expect(errors).toEqual([]);
     legacy.destroy();
   });

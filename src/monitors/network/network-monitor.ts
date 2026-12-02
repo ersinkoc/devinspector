@@ -1,7 +1,17 @@
 import { type DevInspector } from '../../core/inspector';
-import { FetchInterceptor, type NetworkRequest, type NetworkResponse, type NetworkError } from './fetch-interceptor';
+import {
+  FetchInterceptor,
+  type NetworkRequest,
+  type NetworkResponse,
+  type NetworkError,
+} from './fetch-interceptor';
 import { XHRInterceptor } from './xhr-interceptor';
-import { WebSocketMonitor, type WebSocketConnection, type WebSocketMessage, type WebSocketError } from './websocket-monitor';
+import {
+  WebSocketMonitor,
+  type WebSocketConnection,
+  type WebSocketMessage,
+  type WebSocketError,
+} from './websocket-monitor';
 
 /** Messages (and errors) remembered per WebSocket connection. */
 const MAX_WEBSOCKET_MESSAGES = 500;
@@ -35,47 +45,47 @@ export class NetworkMonitor {
 
   constructor(inspector: DevInspector) {
     this.inspector = inspector;
-    
+
     this.fetchInterceptor = new FetchInterceptor({
       onRequest: this.handleRequest.bind(this, 'fetch'),
       onResponse: this.handleResponse.bind(this),
-      onError: this.handleError.bind(this)
+      onError: this.handleError.bind(this),
     });
 
     this.xhrInterceptor = new XHRInterceptor({
       onRequest: this.handleRequest.bind(this, 'xhr'),
       onResponse: this.handleResponse.bind(this),
       onError: this.handleError.bind(this),
-      onProgress: this.handleProgress.bind(this)
+      onProgress: this.handleProgress.bind(this),
     });
 
     this.websocketMonitor = new WebSocketMonitor({
       onConnection: this.handleWebSocketConnection.bind(this),
       onMessage: this.handleWebSocketMessage.bind(this),
       onStatusChange: this.handleWebSocketStatusChange.bind(this),
-      onError: this.handleWebSocketError.bind(this)
+      onError: this.handleWebSocketError.bind(this),
     });
   }
 
   start(): void {
     if (this.isActive) return;
-    
+
     this.fetchInterceptor.install();
     this.xhrInterceptor.install();
     this.websocketMonitor.install();
     this.installBeaconInterceptor();
-    
+
     this.isActive = true;
   }
 
   stop(): void {
     if (!this.isActive) return;
-    
+
     this.fetchInterceptor.uninstall();
     this.xhrInterceptor.uninstall();
     this.websocketMonitor.uninstall();
     this.uninstallBeaconInterceptor();
-    
+
     this.isActive = false;
   }
 
@@ -84,17 +94,17 @@ export class NetworkMonitor {
       id: request.id,
       type,
       request,
-      timestamp: request.timestamp
+      timestamp: request.timestamp,
     };
 
     this.track(request.id, entry);
-    
+
     const storage = this.inspector.getStorage('network');
     storage.push(entry);
-    
+
     this.inspector.getEvents().emit('network:request', {
       ...request,
-      type
+      type,
     });
   }
 
@@ -109,14 +119,14 @@ export class NetworkMonitor {
     // The entry object is already in storage (pushed on request); it is updated in place.
 
     this.inspector.getEvents().emit('network:response', response);
-    
+
     // Check for performance issues
     if (response.duration > 3000) {
       this.inspector.getConfig().onPerformanceIssue?.({
         type: 'slow-network',
         message: `Slow network request: ${entry.request?.url}`,
         duration: response.duration,
-        url: entry.request?.url
+        url: entry.request?.url,
       });
     }
   }
@@ -141,13 +151,13 @@ export class NetworkMonitor {
       websocket: {
         connection,
         messages: [],
-        errors: []
+        errors: [],
       },
-      timestamp: connection.timestamp
+      timestamp: connection.timestamp,
     };
 
     this.track(connection.id, entry);
-    
+
     const storage = this.inspector.getStorage('network');
     storage.push(entry);
 
@@ -164,7 +174,10 @@ export class NetworkMonitor {
     this.inspector.getEvents().emit('network:websocket:message', message);
   }
 
-  private handleWebSocketStatusChange(status: { connectionId: string; status: WebSocketConnection['status'] }): void {
+  private handleWebSocketStatusChange(status: {
+    connectionId: string;
+    status: WebSocketConnection['status'];
+  }): void {
     const entry = this.entries.get(status.connectionId);
     if (!entry || !entry.websocket?.connection) return;
 
@@ -200,7 +213,7 @@ export class NetworkMonitor {
     // eslint-disable-next-line @typescript-eslint/no-this-alias
     const self = this;
 
-    const instrumented = function(url: string, data?: BodyInit | null): boolean {
+    const instrumented = function (url: string, data?: BodyInit | null): boolean {
       const id = self.generateId();
       const request: NetworkRequest = {
         id,
@@ -209,7 +222,7 @@ export class NetworkMonitor {
         headers: {},
         body: self.sanitizeBeaconData(data),
         timestamp: Date.now(),
-        type: 'beacon'
+        type: 'beacon',
       };
 
       self.handleRequest('beacon', request);
@@ -225,7 +238,7 @@ export class NetworkMonitor {
           headers: {},
           size: 0,
           duration: 0,
-          timestamp: Date.now()
+          timestamp: Date.now(),
         };
         self.handleResponse(response);
       }, 0);
@@ -248,29 +261,27 @@ export class NetworkMonitor {
 
   private sanitizeBeaconData(data: any): any {
     if (!data) return undefined;
-    
+
     if (typeof data === 'string') {
       return data.length > 1000 ? data.substring(0, 1000) + '...' : data;
     }
-    
+
     if (data instanceof FormData) {
       const entries: Record<string, any> = {};
       data.forEach((value, key) => {
-        entries[key] = value instanceof File 
-          ? `[File: ${value.name}]` 
-          : value;
+        entries[key] = value instanceof File ? `[File: ${value.name}]` : value;
       });
       return { type: 'FormData', entries };
     }
-    
+
     if (data instanceof Blob) {
       return `[Blob: ${data.size} bytes]`;
     }
-    
+
     if (data instanceof ArrayBuffer) {
       return `[ArrayBuffer: ${data.byteLength} bytes]`;
     }
-    
+
     return data;
   }
 

@@ -5,14 +5,17 @@ import { XHRInterceptor } from '../../src/monitors/network/xhr-interceptor';
 import { ConsoleInterceptor } from '../../src/monitors/console/console-interceptor';
 import { MainPanel } from '../../src/ui/components/main-panel';
 
-const wait = (ms = 0) => new Promise<void>(resolve => setTimeout(resolve, ms));
+const wait = (ms = 0) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** A WebSocket stand-in whose constants are read-only, exactly like the native one. */
 function fakeWebSocketClass() {
   class FakeWebSocket extends EventTarget {
     readyState = 0;
     sent: unknown[] = [];
-    constructor(public url: string, public protocols?: string | string[]) {
+    constructor(
+      public url: string,
+      public protocols?: string | string[]
+    ) {
       super();
     }
     send(data: unknown) {
@@ -24,7 +27,12 @@ function fakeWebSocketClass() {
     }
   }
   for (const [name, value] of Object.entries({ CONNECTING: 0, OPEN: 1, CLOSING: 2, CLOSED: 3 })) {
-    Object.defineProperty(FakeWebSocket, name, { value, writable: false, enumerable: true, configurable: false });
+    Object.defineProperty(FakeWebSocket, name, {
+      value,
+      writable: false,
+      enumerable: true,
+      configurable: false,
+    });
   }
   return FakeWebSocket as unknown as typeof WebSocket;
 }
@@ -35,8 +43,11 @@ describe('legacy OriginalDevInspector', () => {
   beforeEach(() => {
     savedWebSocket = window.WebSocket;
     window.WebSocket = fakeWebSocketClass();
-    window.fetch = (async () => new Response('ok'));
-    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => setTimeout(() => cb(performance.now()), 16) as unknown as number);
+    window.fetch = async () => new Response('ok');
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      (cb: FrameRequestCallback) => setTimeout(() => cb(performance.now()), 16) as unknown as number
+    );
     vi.stubGlobal('cancelAnimationFrame', (id: number) => clearTimeout(id));
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   });
@@ -76,7 +87,9 @@ describe('legacy OriginalDevInspector', () => {
     expect(document.getElementById('legacy-xss')).toBeNull();
     expect(document.getElementById('legacy-url')).toBeNull();
     expect(document.getElementById('legacy-error')).toBeNull();
-    expect(document.querySelector('.devinspector-console-list')?.textContent).toContain('<img src=x id="legacy-xss"');
+    expect(document.querySelector('.devinspector-console-list')?.textContent).toContain(
+      '<img src=x id="legacy-xss"'
+    );
   });
 
   it('does not recurse when a console:log listener logs', async () => {
@@ -123,7 +136,9 @@ describe('legacy OriginalDevInspector', () => {
     const inspector = new OriginalDevInspector({ enabled: false });
     inspector.show();
     await wait(50);
-    expect(report.mock.calls.filter(call => String(call[0]).includes('Failed to initialize'))).toHaveLength(1);
+    expect(
+      report.mock.calls.filter((call) => String(call[0]).includes('Failed to initialize'))
+    ).toHaveLength(1);
     expect(window.fetch).toBe(fetchBefore);
     inspector.destroy();
   });
@@ -156,9 +171,11 @@ describe('legacy FetchInterceptor', () => {
       new Response(stream, { headers: { 'content-type': 'text/event-stream' } }),
       new Response(big, { headers: { 'content-type': 'text/plain' } }),
       new Response('{"a":1}', { headers: { 'content-type': 'application/json' } }),
-      new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'application/octet-stream', 'content-length': '3' } }),
+      new Response(new Uint8Array([1, 2, 3]), {
+        headers: { 'content-type': 'application/octet-stream', 'content-length': '3' },
+      }),
     ];
-    window.fetch = (async () => responses.shift()!);
+    window.fetch = async () => responses.shift()!;
     const onResponse = vi.fn();
     const interceptor = new FetchInterceptor({ onResponse });
     interceptor.install();
@@ -167,15 +184,19 @@ describe('legacy FetchInterceptor', () => {
       expect(sse).not.toBeNull();
       const text = await (await window.fetch('/big')).text();
       expect(text).toHaveLength(200_000);
-      await window.fetch('/json', { method: 'POST', body: JSON.stringify({ b: 2 }), headers: { 'content-type': 'application/json' } });
+      await window.fetch('/json', {
+        method: 'POST',
+        body: JSON.stringify({ b: 2 }),
+        headers: { 'content-type': 'application/json' },
+      });
       await window.fetch('/bin');
       await vi.waitFor(() => expect(onResponse).toHaveBeenCalledTimes(4));
       // Previews are read in the background, so they may complete in any order.
-      const bodies = onResponse.mock.calls.map(call => call[0].body);
+      const bodies = onResponse.mock.calls.map((call) => call[0].body);
       expect(bodies).toContain('[Event stream]');
       expect(bodies).toContainEqual({ a: 1 });
       expect(bodies).toContain('[Binary data: 3 bytes]');
-      const preview = bodies.find(body => typeof body === 'string' && body.startsWith('xxx'));
+      const preview = bodies.find((body) => typeof body === 'string' && body.startsWith('xxx'));
       expect(preview.length).toBeLessThan(70_000);
       expect(preview).toMatch(/\[truncated\]$/);
     } finally {
@@ -202,15 +223,25 @@ describe('legacy FetchInterceptor', () => {
   });
 
   it('reads Request bodies from a clone', async () => {
-    const original = vi.fn(async (input: RequestInfo | URL) => new Response(await (input as Request).text()));
+    const original = vi.fn(
+      async (input: RequestInfo | URL) => new Response(await (input as Request).text())
+    );
     window.fetch = original;
     const onRequest = vi.fn();
     const interceptor = new FetchInterceptor({ onRequest });
     interceptor.install();
     try {
-      const response = await window.fetch(new Request('https://app.test/p', { method: 'POST', body: 'hello', headers: { 'content-type': 'text/plain' } }));
+      const response = await window.fetch(
+        new Request('https://app.test/p', {
+          method: 'POST',
+          body: 'hello',
+          headers: { 'content-type': 'text/plain' },
+        })
+      );
       expect(await response.text()).toBe('hello');
-      expect(onRequest).toHaveBeenCalledWith(expect.objectContaining({ method: 'POST', body: 'hello' }));
+      expect(onRequest).toHaveBeenCalledWith(
+        expect.objectContaining({ method: 'POST', body: 'hello' })
+      );
     } finally {
       interceptor.uninstall();
     }
@@ -275,7 +306,9 @@ describe('legacy MainPanel', () => {
     const remove = vi.spyOn(document, 'removeEventListener');
     const panel = new MainPanel(inspector);
     panel.destroy();
-    expect(remove.mock.calls.map(call => call[0])).toEqual(expect.arrayContaining(['mousemove', 'mouseup']));
+    expect(remove.mock.calls.map((call) => call[0])).toEqual(
+      expect.arrayContaining(['mousemove', 'mouseup'])
+    );
     inspector.destroy();
   });
 });
@@ -293,7 +326,9 @@ describe('SimpleDevInspector', () => {
     (panel.querySelector('.devinspector-close') as HTMLElement).click();
     expect(panel.style.display).toBe('none');
     inspector.destroy();
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'D', ctrlKey: true, shiftKey: true }));
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'D', ctrlKey: true, shiftKey: true })
+    );
     expect(panel.style.display).toBe('none');
   });
 });

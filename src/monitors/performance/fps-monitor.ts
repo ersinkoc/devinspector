@@ -26,20 +26,20 @@ export class FPSMonitor {
 
   start(): void {
     if (this.isRunning) return;
-    
+
     this.isRunning = true;
     this.lastTime = performance.now();
     this.lastUpdateTime = this.lastTime;
     this.frameCount = 0;
     this.frameTimeSum = 0;
     this.droppedFrames = 0;
-    
+
     this.tick();
   }
 
   stop(): void {
     if (!this.isRunning) return;
-    
+
     this.isRunning = false;
     if (this.animationId !== null) {
       cancelAnimationFrame(this.animationId);
@@ -49,39 +49,39 @@ export class FPSMonitor {
 
   private tick = (): void => {
     if (!this.isRunning) return;
-    
+
     const currentTime = performance.now();
     const deltaTime = currentTime - this.lastTime;
-    
+
     // Track frame time
     this.frameTimeSum += deltaTime;
     this.frameCount++;
-    
+
     // Detect dropped frames (> 16.67ms indicates < 60fps)
     if (deltaTime > 16.67) {
       this.droppedFrames++;
     }
-    
+
     // Update FPS calculation
     const timeSinceUpdate = currentTime - this.lastUpdateTime;
     if (timeSinceUpdate >= this.updateInterval) {
       this.fps = (this.frameCount * 1000) / timeSinceUpdate;
       const avgFrameTime = this.frameTimeSum / this.frameCount;
-      
+
       this.callback({
         fps: Math.round(this.fps),
         timestamp: Date.now(),
         frameTime: avgFrameTime,
-        droppedFrames: this.droppedFrames
+        droppedFrames: this.droppedFrames,
       });
-      
+
       // Reset counters
       this.frameCount = 0;
       this.frameTimeSum = 0;
       this.droppedFrames = 0;
       this.lastUpdateTime = currentTime;
     }
-    
+
     this.lastTime = currentTime;
     this.animationId = requestAnimationFrame(this.tick);
   };

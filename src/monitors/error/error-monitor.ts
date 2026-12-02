@@ -12,7 +12,7 @@ export class ErrorMonitor {
     unhandledrejection: ((event: PromiseRejectionEvent) => any) | null;
   } = {
     error: null,
-    unhandledrejection: null
+    unhandledrejection: null,
   };
 
   constructor(inspector: DevInspector) {
@@ -24,14 +24,14 @@ export class ErrorMonitor {
 
   start(): void {
     if (this.isActive) return;
-    
+
     this.installErrorHandlers();
     this.isActive = true;
   }
 
   stop(): void {
     if (!this.isActive) return;
-    
+
     this.uninstallErrorHandlers();
     this.isActive = false;
   }
@@ -49,7 +49,7 @@ export class ErrorMonitor {
         filename: source,
         lineno,
         colno,
-        error
+        error,
       });
 
       this.errorTracker.trackError(errorEvent, 'error');
@@ -112,10 +112,9 @@ export class ErrorMonitor {
     storage.push(errorInfo);
 
     // Emit events
-    this.inspector.getEvents().emit(
-      errorInfo.type === 'unhandledRejection' ? 'error:uncaught' : 'error:caught',
-      errorInfo
-    );
+    this.inspector
+      .getEvents()
+      .emit(errorInfo.type === 'unhandledRejection' ? 'error:uncaught' : 'error:caught', errorInfo);
 
     // Call error callback
     this.inspector.getConfig().onError?.(new Error(errorInfo.message));

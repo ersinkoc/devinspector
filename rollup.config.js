@@ -31,7 +31,7 @@ const emitDeclarations = {
 
 const config = (base, minify) => ({
   input: 'src/umd.ts',
-  output: ['js', 'cjs'].map(ext => ({
+  output: ['js', 'cjs'].map((ext) => ({
     file: `dist/${base}.${ext}`,
     format: 'umd',
     name: 'DevInspector',
@@ -41,7 +41,11 @@ const config = (base, minify) => ({
     inlineDynamicImports: true,
   })),
   plugins: [
-    typescript({ tsconfig: './tsconfig.json', compilerOptions: { noEmit: false, declaration: false, sourceMap: true, target: 'ES2018' }, include: ['src/**/*.ts'] }),
+    typescript({
+      tsconfig: './tsconfig.json',
+      compilerOptions: { noEmit: false, declaration: false, sourceMap: true, target: 'ES2018' },
+      include: ['src/**/*.ts'],
+    }),
     ...(minify ? [terser({ format: { comments: /^!|@license|v\d/ } })] : []),
     emitDeclarations,
   ],

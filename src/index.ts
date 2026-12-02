@@ -13,7 +13,12 @@ export type {
   InspectorMetricEntry,
   InspectorNetworkEntry,
 } from './enhanced-simple';
-export type { DevInspectorConfig, InspectorPosition, InspectorTheme, PerformanceIssue } from './core/config';
+export type {
+  DevInspectorConfig,
+  InspectorPosition,
+  InspectorTheme,
+  PerformanceIssue,
+} from './core/config';
 export { VERSION } from './version';
 
 // Building blocks
@@ -25,7 +30,11 @@ export { CircularStorage, IndexedStorage } from './core/storage';
 // Legacy inspectors (deprecated)
 export { DevInspector as OriginalDevInspector } from './core/inspector';
 export { SimpleDevInspector } from './simple-inspector';
-export type { NetworkRequest, NetworkResponse, NetworkError } from './monitors/network/fetch-interceptor';
+export type {
+  NetworkRequest,
+  NetworkResponse,
+  NetworkError,
+} from './monitors/network/fetch-interceptor';
 export type { ConsoleEntry, ConsoleLevel } from './monitors/console/console-interceptor';
 export type { WebSocketConnection, WebSocketMessage } from './monitors/network/websocket-monitor';
 

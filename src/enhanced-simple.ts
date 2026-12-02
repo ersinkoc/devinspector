@@ -116,12 +116,31 @@ interface Patch {
 const CONSOLE_METHODS: ConsoleMethod[] = ['log', 'info', 'warn', 'error', 'debug'];
 const MAX_MESSAGE_LENGTH = 10_000;
 const MAX_METRIC_ENTRIES = 500;
-const ASSET_PATTERN = /\.(?:css|js|mjs|map|png|jpe?g|gif|svg|webp|avif|ico|woff2?|ttf|otf|eot)(?:[?#]|$)/i;
+const ASSET_PATTERN =
+  /\.(?:css|js|mjs|map|png|jpe?g|gif|svg|webp|avif|ico|woff2?|ttf|otf|eot)(?:[?#]|$)/i;
 const POSITIONS: InspectorPosition[] = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
 
 const PALETTES = {
-  dark: { bg: '#1a1a1a', header: '#262626', toolbar: '#1e1e1e', border: '#333', row: '#2a2a2a', text: '#e4e4e7', muted: '#9ca3af', code: '#0f0f0f' },
-  light: { bg: '#ffffff', header: '#f3f4f6', toolbar: '#f9fafb', border: '#d1d5db', row: '#e5e7eb', text: '#111827', muted: '#4b5563', code: '#f3f4f6' },
+  dark: {
+    bg: '#1a1a1a',
+    header: '#262626',
+    toolbar: '#1e1e1e',
+    border: '#333',
+    row: '#2a2a2a',
+    text: '#e4e4e7',
+    muted: '#9ca3af',
+    code: '#0f0f0f',
+  },
+  light: {
+    bg: '#ffffff',
+    header: '#f3f4f6',
+    toolbar: '#f9fafb',
+    border: '#d1d5db',
+    row: '#e5e7eb',
+    text: '#111827',
+    muted: '#4b5563',
+    code: '#f3f4f6',
+  },
 };
 
 let idCounter = 0;
@@ -131,29 +150,51 @@ function nextId(): string {
 }
 
 function limit(value: unknown, fallback: number): number {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.floor(value) : fallback;
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0
+    ? Math.floor(value)
+    : fallback;
 }
 
 function normalizeCombo(combo: unknown): string {
   if (typeof combo !== 'string') return '';
-  const parts = combo.toLowerCase().split('+').map(part => part.trim()).filter(Boolean);
-  const key = parts.filter(part => !['ctrl', 'control', 'alt', 'shift', 'meta', 'cmd'].includes(part));
+  const parts = combo
+    .toLowerCase()
+    .split('+')
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const key = parts.filter(
+    (part) => !['ctrl', 'control', 'alt', 'shift', 'meta', 'cmd'].includes(part)
+  );
   if (key.length !== 1) return '';
-  const has = (...names: string[]) => names.some(name => parts.includes(name));
-  return [has('ctrl', 'control') && 'ctrl', has('alt') && 'alt', has('shift') && 'shift', has('meta', 'cmd') && 'meta', key[0]]
+  const has = (...names: string[]) => names.some((name) => parts.includes(name));
+  return [
+    has('ctrl', 'control') && 'ctrl',
+    has('alt') && 'alt',
+    has('shift') && 'shift',
+    has('meta', 'cmd') && 'meta',
+    key[0],
+  ]
     .filter(Boolean)
     .join('+');
 }
 
 function eventCombo(event: KeyboardEvent): string {
   if (typeof event.key !== 'string') return '';
-  return [event.ctrlKey && 'ctrl', event.altKey && 'alt', event.shiftKey && 'shift', event.metaKey && 'meta', event.key.toLowerCase()]
+  return [
+    event.ctrlKey && 'ctrl',
+    event.altKey && 'alt',
+    event.shiftKey && 'shift',
+    event.metaKey && 'meta',
+    event.key.toLowerCase(),
+  ]
     .filter(Boolean)
     .join('+');
 }
 
 function truncate(text: string): string {
-  return text.length > MAX_MESSAGE_LENGTH ? `${text.slice(0, MAX_MESSAGE_LENGTH)}… (${text.length - MAX_MESSAGE_LENGTH} more characters)` : text;
+  return text.length > MAX_MESSAGE_LENGTH
+    ? `${text.slice(0, MAX_MESSAGE_LENGTH)}… (${text.length - MAX_MESSAGE_LENGTH} more characters)`
+    : text;
 }
 
 function stringifyArg(arg: unknown): string {
@@ -203,9 +244,11 @@ function requestUrl(input: unknown): string {
 }
 
 function requestMethod(input: unknown, init: unknown): string {
-  const fromInit = init && typeof init === 'object' ? (init as { method?: unknown }).method : undefined;
+  const fromInit =
+    init && typeof init === 'object' ? (init as { method?: unknown }).method : undefined;
   if (typeof fromInit === 'string' && fromInit) return fromInit.toUpperCase();
-  const fromRequest = input && typeof input === 'object' ? (input as { method?: unknown }).method : undefined;
+  const fromRequest =
+    input && typeof input === 'object' ? (input as { method?: unknown }).method : undefined;
   if (typeof fromRequest === 'string' && fromRequest) return fromRequest.toUpperCase();
   return 'GET';
 }
@@ -222,7 +265,10 @@ export class EnhancedDevInspector {
   private consoleEntries: InspectorConsoleEntry[] = [];
   private errors: InspectorErrorEntry[] = [];
   private metrics: InspectorMetricEntry[] = [];
-  private performanceStats: { fps: number; memory: { used: number; total: number; limit: number } | null } = { fps: 0, memory: null };
+  private performanceStats: {
+    fps: number;
+    memory: { used: number; total: number; limit: number } | null;
+  } = { fps: 0, memory: null };
 
   private isRecording = true;
   private isVisible = false;
@@ -239,7 +285,10 @@ export class EnhancedDevInspector {
   private cleanups: (() => void)[] = [];
   private rafId: number | null = null;
   private readonly marks = new Map<string, number>();
-  private readonly xhrState = new WeakMap<XMLHttpRequest, { method: string; url: string; entry?: InspectorNetworkEntry; start?: number; failure?: string }>();
+  private readonly xhrState = new WeakMap<
+    XMLHttpRequest,
+    { method: string; url: string; entry?: InspectorNetworkEntry; start?: number; failure?: string }
+  >();
 
   constructor(config: DevInspectorConfig = {}) {
     this.config = EnhancedDevInspector.resolveConfig(config ?? {});
@@ -280,7 +329,7 @@ export class EnhancedDevInspector {
     this.mountWhenReady();
 
     for (const plugin of config.plugins ?? []) {
-      this.use(plugin).catch(error => this.reportInternal('Failed to register plugin', error));
+      this.use(plugin).catch((error) => this.reportInternal('Failed to register plugin', error));
     }
     this.events.emit('inspector:ready');
   }
@@ -306,7 +355,9 @@ export class EnhancedDevInspector {
     const hotkeys = config.hotkeys ?? {};
     return {
       enabled: typeof config.enabled === 'boolean' ? config.enabled : defaultEnabled(),
-      position: POSITIONS.includes(config.position as InspectorPosition) ? (config.position as InspectorPosition) : 'bottom-right',
+      position: POSITIONS.includes(config.position as InspectorPosition)
+        ? (config.position as InspectorPosition)
+        : 'bottom-right',
       theme: theme === 'auto' ? (prefersDark ? 'dark' : 'light') : theme,
       hotkeys: {
         toggle: normalizeCombo(hotkeys.toggle ?? 'ctrl+shift+d'),
@@ -325,7 +376,8 @@ export class EnhancedDevInspector {
       hideAssets: config.networkFilters?.hideAssets === true,
       slowRequestThreshold: limit(config.slowRequestThreshold, 3000),
       onError: typeof config.onError === 'function' ? config.onError : undefined,
-      onPerformanceIssue: typeof config.onPerformanceIssue === 'function' ? config.onPerformanceIssue : undefined,
+      onPerformanceIssue:
+        typeof config.onPerformanceIssue === 'function' ? config.onPerformanceIssue : undefined,
     };
   }
 
@@ -401,20 +453,25 @@ export class EnhancedDevInspector {
   getEntries(type: 'network' | 'console' | 'errors' | 'metrics'): unknown[] {
     switch (type) {
       case 'network':
-        return this.network.map(entry => ({ ...entry }));
+        return this.network.map((entry) => ({ ...entry }));
       case 'console':
-        return this.consoleEntries.map(entry => ({ ...entry }));
+        return this.consoleEntries.map((entry) => ({ ...entry }));
       case 'errors':
-        return this.errors.map(entry => ({ ...entry }));
+        return this.errors.map((entry) => ({ ...entry }));
       default:
-        return this.metrics.map(entry => ({ ...entry }));
+        return this.metrics.map((entry) => ({ ...entry }));
     }
   }
 
   /** Records a custom metric and emits `performance:metric`. */
   track(name: string, data?: unknown): void {
     if (!this.isEnabled) return;
-    const entry: InspectorMetricEntry = { id: nextId(), name: String(name), data, timestamp: Date.now() };
+    const entry: InspectorMetricEntry = {
+      id: nextId(),
+      name: String(name),
+      data,
+      timestamp: Date.now(),
+    };
     this.pushBounded(this.metrics, entry, MAX_METRIC_ENTRIES);
     this.emitSafely('performance:metric', entry);
     this.scheduleRender();
@@ -440,11 +497,20 @@ export class EnhancedDevInspector {
     const duration = performance.now() - start;
     try {
       performance.mark?.(`devinspector-${key}-end`);
-      performance.measure?.(`devinspector-${key}`, `devinspector-${key}-start`, `devinspector-${key}-end`);
+      performance.measure?.(
+        `devinspector-${key}`,
+        `devinspector-${key}-start`,
+        `devinspector-${key}-end`
+      );
     } catch {
       // See markStart().
     }
-    const entry: InspectorMetricEntry = { id: nextId(), name: key, duration, timestamp: Date.now() };
+    const entry: InspectorMetricEntry = {
+      id: nextId(),
+      name: key,
+      duration,
+      timestamp: Date.now(),
+    };
     this.pushBounded(this.metrics, entry, MAX_METRIC_ENTRIES);
     this.emitSafely('performance:mark', entry);
     this.scheduleRender();
@@ -457,15 +523,24 @@ export class EnhancedDevInspector {
     return this.pluginSystem.register(plugin);
   }
 
-  on<K extends keyof DevInspectorEvents & string>(event: K, listener: (data: DevInspectorEvents[K]) => void): () => void {
+  on<K extends keyof DevInspectorEvents & string>(
+    event: K,
+    listener: (data: DevInspectorEvents[K]) => void
+  ): () => void {
     return this.events.on(event, listener);
   }
 
-  once<K extends keyof DevInspectorEvents & string>(event: K, listener: (data: DevInspectorEvents[K]) => void): () => void {
+  once<K extends keyof DevInspectorEvents & string>(
+    event: K,
+    listener: (data: DevInspectorEvents[K]) => void
+  ): () => void {
     return this.events.once(event, listener);
   }
 
-  off<K extends keyof DevInspectorEvents & string>(event: K, listener?: (data: DevInspectorEvents[K]) => void): void {
+  off<K extends keyof DevInspectorEvents & string>(
+    event: K,
+    listener?: (data: DevInspectorEvents[K]) => void
+  ): void {
     this.events.off(event, listener);
   }
 
@@ -488,37 +563,52 @@ export class EnhancedDevInspector {
    * are validated field by field and trimmed to the configured limits.
    */
   import(snapshot: unknown): void {
-    const data = snapshot && typeof snapshot === 'object' ? (snapshot as { data?: unknown }).data : undefined;
-    if (!data || typeof data !== 'object') throw new TypeError('DevInspector.import() expects an object produced by export()');
+    const data =
+      snapshot && typeof snapshot === 'object' ? (snapshot as { data?: unknown }).data : undefined;
+    if (!data || typeof data !== 'object')
+      throw new TypeError('DevInspector.import() expects an object produced by export()');
     const source = data as Record<string, unknown>;
     const list = (value: unknown): Record<string, unknown>[] =>
-      Array.isArray(value) ? value.filter((item): item is Record<string, unknown> => !!item && typeof item === 'object') : [];
-    const str = (value: unknown, fallback = ''): string => (typeof value === 'string' ? value : fallback);
-    const num = (value: unknown): number | undefined => (typeof value === 'number' && Number.isFinite(value) ? value : undefined);
+      Array.isArray(value)
+        ? value.filter(
+            (item): item is Record<string, unknown> => !!item && typeof item === 'object'
+          )
+        : [];
+    const str = (value: unknown, fallback = ''): string =>
+      typeof value === 'string' ? value : fallback;
+    const num = (value: unknown): number | undefined =>
+      typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 
     this.network = list(source.network)
       .slice(0, this.config.maxNetworkEntries)
-      .map(item => ({
+      .map((item) => ({
         id: str(item.id, nextId()),
         type: item.type === 'xhr' ? 'xhr' : 'fetch',
         url: str(item.url),
         method: str(item.method, 'GET'),
-        status: typeof item.status === 'number' ? item.status : item.status === 'pending' ? 'pending' : 'error',
+        status:
+          typeof item.status === 'number'
+            ? item.status
+            : item.status === 'pending'
+              ? 'pending'
+              : 'error',
         timestamp: num(item.timestamp) ?? Date.now(),
         duration: num(item.duration),
         error: typeof item.error === 'string' ? item.error : undefined,
       }));
     this.consoleEntries = list(source.console)
       .slice(0, this.config.maxConsoleEntries)
-      .map(item => ({
+      .map((item) => ({
         id: str(item.id, nextId()),
-        level: CONSOLE_METHODS.includes(item.level as ConsoleMethod) ? (item.level as ConsoleMethod) : 'log',
+        level: CONSOLE_METHODS.includes(item.level as ConsoleMethod)
+          ? (item.level as ConsoleMethod)
+          : 'log',
         message: truncate(str(item.message)),
         timestamp: num(item.timestamp) ?? Date.now(),
       }));
     this.errors = list(source.errors)
       .slice(0, this.config.maxErrorEntries)
-      .map(item => ({
+      .map((item) => ({
         id: str(item.id, nextId()),
         type: item.type === 'Promise Rejection' ? 'Promise Rejection' : 'JavaScript Error',
         message: truncate(str(item.message)),
@@ -527,7 +617,7 @@ export class EnhancedDevInspector {
       }));
     this.metrics = list(source.metrics)
       .slice(0, MAX_METRIC_ENTRIES)
-      .map(item => ({
+      .map((item) => ({
         id: str(item.id, nextId()),
         name: str(item.name),
         data: item.data,
@@ -549,7 +639,8 @@ export class EnhancedDevInspector {
     for (const patch of this.patches.reverse()) {
       // Only restore when nobody has wrapped our replacement since; otherwise the
       // replacement stays in place but passes straight through (destroyed flag).
-      if ((patch.target as Record<string, unknown>)[patch.key] === patch.replacement) (patch.target as Record<string, unknown>)[patch.key] = patch.original;
+      if ((patch.target as Record<string, unknown>)[patch.key] === patch.replacement)
+        (patch.target as Record<string, unknown>)[patch.key] = patch.original;
     }
     this.patches = [];
     for (const cleanup of this.cleanups.splice(0)) {
@@ -566,7 +657,11 @@ export class EnhancedDevInspector {
     this.panel = null;
 
     for (const plugin of this.pluginSystem.getAll()) {
-      this.pluginSystem.unregister(plugin.name).catch(error => this.reportInternal(`Failed to uninstall plugin "${plugin.name}"`, error));
+      this.pluginSystem
+        .unregister(plugin.name)
+        .catch((error) =>
+          this.reportInternal(`Failed to uninstall plugin "${plugin.name}"`, error)
+        );
     }
 
     this.emitSafely('inspector:destroy', undefined);
@@ -576,7 +671,9 @@ export class EnhancedDevInspector {
     this.errors = [];
     this.metrics = [];
     this.marks.clear();
-    EnhancedDevInspector.instances = EnhancedDevInspector.instances.filter(instance => instance !== this);
+    EnhancedDevInspector.instances = EnhancedDevInspector.instances.filter(
+      (instance) => instance !== this
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -600,7 +697,10 @@ export class EnhancedDevInspector {
     }
   }
 
-  private emitSafely<K extends keyof DevInspectorEvents & string>(event: K, data: DevInspectorEvents[K]): void {
+  private emitSafely<K extends keyof DevInspectorEvents & string>(
+    event: K,
+    data: DevInspectorEvents[K]
+  ): void {
     (this.events.emit as (event: string, data: unknown) => boolean)(event, data);
   }
 
@@ -626,13 +726,23 @@ export class EnhancedDevInspector {
     this.scheduleRender();
   }
 
-  private finishNetworkEntry(entry: InspectorNetworkEntry, status: number | 'error', duration: number, error?: string): void {
+  private finishNetworkEntry(
+    entry: InspectorNetworkEntry,
+    status: number | 'error',
+    duration: number,
+    error?: string
+  ): void {
     entry.status = status;
     entry.duration = Math.round(duration);
     if (error !== undefined) entry.error = error;
     this.emitSafely(status === 'error' ? 'network:error' : 'network:response', { ...entry });
     if (duration > this.config.slowRequestThreshold) {
-      const issue: PerformanceIssue = { type: 'slow-network', message: `Slow network request: ${entry.url}`, url: entry.url, duration: entry.duration };
+      const issue: PerformanceIssue = {
+        type: 'slow-network',
+        message: `Slow network request: ${entry.url}`,
+        url: entry.url,
+        duration: entry.duration,
+      };
       this.emitSafely('performance:issue', issue);
       this.callUser(this.config.onPerformanceIssue, issue);
     }
@@ -646,11 +756,21 @@ export class EnhancedDevInspector {
     // eslint-disable-next-line @typescript-eslint/no-this-alias
     const self = this;
 
-    const instrumentedFetch = function (this: unknown, ...args: Parameters<typeof fetch>): Promise<Response> {
+    const instrumentedFetch = function (
+      this: unknown,
+      ...args: Parameters<typeof fetch>
+    ): Promise<Response> {
       let entry: InspectorNetworkEntry | null = null;
       const start = performance.now();
       self.capture(() => {
-        entry = { id: nextId(), type: 'fetch', url: requestUrl(args[0]), method: requestMethod(args[0], args[1]), status: 'pending', timestamp: Date.now() };
+        entry = {
+          id: nextId(),
+          type: 'fetch',
+          url: requestUrl(args[0]),
+          method: requestMethod(args[0], args[1]),
+          status: 'pending',
+          timestamp: Date.now(),
+        };
         self.addNetworkEntry(entry);
       });
       if (!entry) return Reflect.apply(originalFetch, this, args);
@@ -660,16 +780,32 @@ export class EnhancedDevInspector {
         // Call through with the caller's receiver and arguments untouched.
         result = Reflect.apply(originalFetch, this, args);
       } catch (error) {
-        self.capture(() => self.finishNetworkEntry(tracked, 'error', performance.now() - start, error instanceof Error ? error.message : String(error)));
+        self.capture(() =>
+          self.finishNetworkEntry(
+            tracked,
+            'error',
+            performance.now() - start,
+            error instanceof Error ? error.message : String(error)
+          )
+        );
         throw error;
       }
       return Promise.resolve(result).then(
-        response => {
-          self.capture(() => self.finishNetworkEntry(tracked, response.status, performance.now() - start));
+        (response) => {
+          self.capture(() =>
+            self.finishNetworkEntry(tracked, response.status, performance.now() - start)
+          );
           return response;
         },
         (error: unknown) => {
-          self.capture(() => self.finishNetworkEntry(tracked, 'error', performance.now() - start, error instanceof Error ? error.message : String(error)));
+          self.capture(() =>
+            self.finishNetworkEntry(
+              tracked,
+              'error',
+              performance.now() - start,
+              error instanceof Error ? error.message : String(error)
+            )
+          );
           throw error;
         }
       );
@@ -692,7 +828,10 @@ export class EnhancedDevInspector {
     // `instanceof XMLHttpRequest` and constants such as XMLHttpRequest.DONE keep working.
     const open = function (this: XMLHttpRequest, ...args: unknown[]) {
       if (!self.destroyed) {
-        self.xhrState.set(this, { method: typeof args[0] === 'string' ? args[0].toUpperCase() : 'GET', url: requestUrl(args[1]) });
+        self.xhrState.set(this, {
+          method: typeof args[0] === 'string' ? args[0].toUpperCase() : 'GET',
+          url: requestUrl(args[1]),
+        });
       }
       return Reflect.apply(originalOpen, this, args) as unknown;
     };
@@ -707,8 +846,24 @@ export class EnhancedDevInspector {
     this.patch(proto, 'send', send);
   }
 
-  private trackXhr(xhr: XMLHttpRequest, state: { method: string; url: string; entry?: InspectorNetworkEntry; start?: number; failure?: string }): void {
-    const entry: InspectorNetworkEntry = { id: nextId(), type: 'xhr', url: state.url, method: state.method, status: 'pending', timestamp: Date.now() };
+  private trackXhr(
+    xhr: XMLHttpRequest,
+    state: {
+      method: string;
+      url: string;
+      entry?: InspectorNetworkEntry;
+      start?: number;
+      failure?: string;
+    }
+  ): void {
+    const entry: InspectorNetworkEntry = {
+      id: nextId(),
+      type: 'xhr',
+      url: state.url,
+      method: state.method,
+      status: 'pending',
+      timestamp: Date.now(),
+    };
     state.entry = entry;
     state.start = performance.now();
     state.failure = undefined;
@@ -726,7 +881,14 @@ export class EnhancedDevInspector {
       if (state.entry !== entry || this.destroyed) return;
       const duration = performance.now() - (state.start ?? performance.now());
       const failed = state.failure !== undefined || xhr.status === 0;
-      this.capture(() => this.finishNetworkEntry(entry, failed ? 'error' : xhr.status, duration, failed ? state.failure ?? 'Network error' : undefined));
+      this.capture(() =>
+        this.finishNetworkEntry(
+          entry,
+          failed ? 'error' : xhr.status,
+          duration,
+          failed ? (state.failure ?? 'Network error') : undefined
+        )
+      );
     };
     xhr.addEventListener('error', onError);
     xhr.addEventListener('abort', onAbort);
@@ -743,7 +905,11 @@ export class EnhancedDevInspector {
       if (typeof original !== 'function') continue;
       const wrapper = function (this: unknown, ...args: unknown[]) {
         // The real console runs first and its result (and any exception) is passed through.
-        const result = Reflect.apply(original as AnyFunction, this === undefined ? console : this, args) as unknown;
+        const result = Reflect.apply(
+          original as AnyFunction,
+          this === undefined ? console : this,
+          args
+        ) as unknown;
         self.capture(() => {
           const entry: InspectorConsoleEntry = {
             id: nextId(),
@@ -771,15 +937,20 @@ export class EnhancedDevInspector {
 
     this.listen(window, 'error', (event: ErrorEvent) => {
       this.capture(() => {
-        const error = event.error instanceof Error ? event.error : new Error(String(event.message ?? 'Unknown error'));
+        const error =
+          event.error instanceof Error
+            ? event.error
+            : new Error(String(event.message ?? 'Unknown error'));
         record(
           {
             id: nextId(),
             type: 'JavaScript Error',
             message: truncate(String(event.message || error.message)),
             timestamp: Date.now(),
-            stack: this.config.captureStackTraces && error.stack ? truncate(error.stack) : undefined,
-            filename: typeof event.filename === 'string' && event.filename ? event.filename : undefined,
+            stack:
+              this.config.captureStackTraces && error.stack ? truncate(error.stack) : undefined,
+            filename:
+              typeof event.filename === 'string' && event.filename ? event.filename : undefined,
             lineno: typeof event.lineno === 'number' ? event.lineno : undefined,
             colno: typeof event.colno === 'number' ? event.colno : undefined,
           },
@@ -798,7 +969,10 @@ export class EnhancedDevInspector {
             type: 'Promise Rejection',
             message: truncate(error.message),
             timestamp: Date.now(),
-            stack: this.config.captureStackTraces && reason instanceof Error && reason.stack ? truncate(reason.stack) : undefined,
+            stack:
+              this.config.captureStackTraces && reason instanceof Error && reason.stack
+                ? truncate(reason.stack)
+                : undefined,
           },
           error
         );
@@ -834,7 +1008,7 @@ export class EnhancedDevInspector {
 
   private reportInternal(message: string, error: unknown): void {
     // Use the unpatched console so internal problems are visible but never captured.
-    const patched = this.patches.find(patch => patch.target === console && patch.key === 'error');
+    const patched = this.patches.find((patch) => patch.target === console && patch.key === 'error');
     const log = (patched ? patched.original : console.error) as AnyFunction;
     try {
       log.call(console, `[DevInspector] ${message}:`, error);
@@ -848,7 +1022,12 @@ export class EnhancedDevInspector {
   // ---------------------------------------------------------------------------
 
   private startPerformanceLoop(): void {
-    if (!this.config.features.performance || this.rafId !== null || typeof requestAnimationFrame !== 'function') return;
+    if (
+      !this.config.features.performance ||
+      this.rafId !== null ||
+      typeof requestAnimationFrame !== 'function'
+    )
+      return;
     let last = performance.now();
     let frames = 0;
     const tick = () => {
@@ -862,7 +1041,11 @@ export class EnhancedDevInspector {
         this.performanceStats.fps = Math.round((frames * 1000) / (now - last));
         frames = 0;
         last = now;
-        const memory = (performance as unknown as { memory?: { usedJSHeapSize: number; totalJSHeapSize: number; jsHeapSizeLimit: number } }).memory;
+        const memory = (
+          performance as unknown as {
+            memory?: { usedJSHeapSize: number; totalJSHeapSize: number; jsHeapSizeLimit: number };
+          }
+        ).memory;
         if (memory) {
           this.performanceStats.memory = {
             used: Math.round(memory.usedJSHeapSize / 1048576),
@@ -878,7 +1061,8 @@ export class EnhancedDevInspector {
   }
 
   private stopPerformanceLoop(): void {
-    if (this.rafId !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(this.rafId);
+    if (this.rafId !== null && typeof cancelAnimationFrame === 'function')
+      cancelAnimationFrame(this.rafId);
     this.rafId = null;
   }
 
@@ -927,7 +1111,7 @@ export class EnhancedDevInspector {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 13px;
       color: ${this.colors.text}; overflow: hidden;`;
     // One delegated listener survives every re-render (no per-render listener churn).
-    panel.addEventListener('click', event => this.handlePanelClick(event));
+    panel.addEventListener('click', (event) => this.handlePanelClick(event));
 
     this.widget = widget;
     this.panel = panel;
@@ -957,7 +1141,10 @@ export class EnhancedDevInspector {
         break;
       }
       case 'clear':
-        this.clear((actionable.getAttribute('data-target') as 'network' | 'console' | 'errors' | 'metrics') ?? 'all');
+        this.clear(
+          (actionable.getAttribute('data-target') as
+            'network' | 'console' | 'errors' | 'metrics') ?? 'all'
+        );
         break;
       case 'toggle-recording':
         this.toggleRecording();
@@ -1014,7 +1201,9 @@ export class EnhancedDevInspector {
 
     const tabBar = tabs
       .map(
-        tab => `<button type="button" data-action="tab" data-tab="${tab.id}" style="padding: 12px 16px; border: none; cursor: pointer;
+        (
+          tab
+        ) => `<button type="button" data-action="tab" data-tab="${tab.id}" style="padding: 12px 16px; border: none; cursor: pointer;
           background: ${this.activeTab === tab.id ? c.bg : 'transparent'}; color: ${this.activeTab === tab.id ? '#3b82f6' : c.muted};
           border-bottom: 2px solid ${this.activeTab === tab.id ? '#3b82f6' : 'transparent'};">${tab.label}${
             tab.count !== undefined
@@ -1055,11 +1244,15 @@ export class EnhancedDevInspector {
     return `<div style="display: flex; align-items: center; justify-content: center; height: 200px; color: ${this.colors.muted};">${text}</div>`;
   }
 
-  private renderNetwork(button: (action: string, label: string, extra?: string, background?: string) => string): string {
+  private renderNetwork(
+    button: (action: string, label: string, extra?: string, background?: string) => string
+  ): string {
     const c = this.colors;
-    const visible = this.config.hideAssets ? this.network.filter(entry => !ASSET_PATTERN.test(entry.url)) : this.network;
+    const visible = this.config.hideAssets
+      ? this.network.filter((entry) => !ASSET_PATTERN.test(entry.url))
+      : this.network;
     const rows = visible
-      .map(entry => {
+      .map((entry) => {
         const selected = entry.id === this.selectedRequestId;
         return `<div data-action="select-request" data-id="${escapeHtml(entry.id)}" style="padding: 10px 16px; border-bottom: 1px solid ${c.row}; cursor: pointer; ${selected ? 'background: rgba(59, 130, 246, 0.25);' : ''}">
           <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
@@ -1074,7 +1267,9 @@ export class EnhancedDevInspector {
         </div>`;
       })
       .join('');
-    const selected = this.selectedRequestId ? this.network.find(entry => entry.id === this.selectedRequestId) : undefined;
+    const selected = this.selectedRequestId
+      ? this.network.find((entry) => entry.id === this.selectedRequestId)
+      : undefined;
     const details = selected
       ? `<div style="border-top: 1px solid ${c.border}; max-height: 200px; overflow-y: auto; background: ${c.toolbar}; padding: 12px 16px; font-size: 12px;">
           <div style="display: flex; justify-content: space-between; margin-bottom: 8px;"><strong>Request details</strong>
@@ -1089,7 +1284,12 @@ export class EnhancedDevInspector {
       : '';
     return `${this.toolbar(
       button('clear', 'Clear', 'data-target="network"') +
-        button('toggle-recording', this.isRecording ? 'Pause' : 'Resume', '', this.isRecording ? '#ef4444' : '#22c55e'),
+        button(
+          'toggle-recording',
+          this.isRecording ? 'Pause' : 'Resume',
+          '',
+          this.isRecording ? '#ef4444' : '#22c55e'
+        ),
       `${visible.length} requests`
     )}
       <div style="flex: 1; overflow-y: auto;">${rows || this.empty('No network activity')}</div>${details}`;
@@ -1099,7 +1299,9 @@ export class EnhancedDevInspector {
     const c = this.colors;
     const rows = this.consoleEntries
       .map(
-        entry => `<div style="padding: 8px 16px; border-bottom: 1px solid ${c.row}; font-size: 12px;">
+        (
+          entry
+        ) => `<div style="padding: 8px 16px; border-bottom: 1px solid ${c.row}; font-size: 12px;">
           <span style="color: ${levelColor(entry.level)}; text-transform: uppercase; font-weight: 600;">[${escapeHtml(entry.level)}]</span>
           <span style="color: ${c.muted}; margin: 0 8px;">${escapeHtml(new Date(entry.timestamp).toLocaleTimeString())}</span>
           <span style="white-space: pre-wrap; word-break: break-word;">${escapeHtml(entry.message)}</span>
@@ -1110,13 +1312,17 @@ export class EnhancedDevInspector {
       <div style="flex: 1; overflow-y: auto; font-family: monospace;">${rows || this.empty('No console logs')}</div>`;
   }
 
-  private renderPerformance(button: (action: string, label: string, extra?: string) => string): string {
+  private renderPerformance(
+    button: (action: string, label: string, extra?: string) => string
+  ): string {
     const c = this.colors;
     const { fps, memory } = this.performanceStats;
     const rows = this.metrics
       .slice(0, 100)
       .map(
-        metric => `<div style="padding: 6px 0; border-bottom: 1px solid ${c.row}; font-size: 12px;">
+        (
+          metric
+        ) => `<div style="padding: 6px 0; border-bottom: 1px solid ${c.row}; font-size: 12px;">
           <strong>${escapeHtml(metric.name)}</strong>
           ${metric.duration !== undefined ? `<span style="color: ${c.muted};"> ${metric.duration.toFixed(1)}ms</span>` : ''}
           ${metric.data !== undefined ? `<span style="color: ${c.muted};"> ${escapeHtml(truncate(stringifyArg(metric.data)))}</span>` : ''}
@@ -1143,7 +1349,7 @@ export class EnhancedDevInspector {
     const c = this.colors;
     const rows = this.errors
       .map(
-        error => `<div style="padding: 12px 16px; border-bottom: 1px solid ${c.row};">
+        (error) => `<div style="padding: 12px 16px; border-bottom: 1px solid ${c.row};">
           <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
             <span style="color: #ef4444; font-weight: 600;">${escapeHtml(error.type)}</span>
             <span style="color: ${c.muted}; font-size: 11px;">${escapeHtml(new Date(error.timestamp).toLocaleTimeString())}</span>
