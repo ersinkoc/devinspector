@@ -23,6 +23,16 @@ export function defaultEnabled(): boolean {
   return readNodeEnv() !== 'production';
 }
 
+/**
+ * A size limit from user config: non-negative finite numbers are floored (0 keeps
+ * nothing); anything else falls back to the default.
+ */
+export function normalizeLimit(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0
+    ? Math.floor(value)
+    : fallback;
+}
+
 /** True when a DOM is available (browser, jsdom), false during SSR/Node. */
 export function hasDom(): boolean {
   return typeof window !== 'undefined' && typeof document !== 'undefined';

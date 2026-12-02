@@ -34,6 +34,19 @@ export interface ErrorGroup {
 
 export type ErrorCallback = (error: ErrorInfo) => void;
 
+/**
+ * `value instanceof globalThis[name]`, without a ReferenceError in runtimes that do
+ * not define that event class (jsdom has no PromiseRejectionEvent, for example);
+ * there the shape check done by the caller (`'reason' in event`) decides.
+ */
+function isInstance<K extends 'ErrorEvent' | 'PromiseRejectionEvent'>(
+  value: unknown,
+  name: K
+): value is K extends 'ErrorEvent' ? ErrorEvent : PromiseRejectionEvent {
+  const ctor = (globalThis as Record<string, unknown>)[name];
+  return typeof ctor !== 'function' || value instanceof ctor;
+}
+
 export class ErrorTracker {
   private callback: ErrorCallback;
   private groups: Map<string, ErrorGroup> = new Map();
@@ -108,7 +121,7 @@ export class ErrorTracker {
         message: error.message,
         stack: error.stack,
       };
-    } else if ('message' in error && error instanceof ErrorEvent) {
+    } else if ('message' in error && isInstance(error, 'ErrorEvent')) {
       message = error.message;
       source = error.filename;
       lineno = error.lineno;
@@ -120,7 +133,7 @@ export class ErrorTracker {
           : [];
         errorObject = error.error;
       }
-    } else if ('reason' in error && error instanceof PromiseRejectionEvent) {
+    } else if ('reason' in error && isInstance(error, 'PromiseRejectionEvent')) {
       const reason = error.reason;
 
       if (reason instanceof Error) {

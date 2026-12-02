@@ -42,6 +42,24 @@ describe('CircularStorage', () => {
     expect(storage.getAll()).toEqual(['new', 'newer']);
   });
 
+  it('maxSize 0 stores nothing; fractions are floored; invalid sizes are rejected', () => {
+    const onEvict = vi.fn();
+    const none = new CircularStorage<number>({ maxSize: 0, onEvict });
+    expect(typeof none.push(1)).toBe('string');
+    none.push(2);
+    expect(none.getAll()).toEqual([]);
+    expect(none.getSize()).toBe(0);
+    expect(onEvict).not.toHaveBeenCalled();
+    expect(Object.keys((none as unknown as { buffer: object }).buffer)).toEqual([]);
+
+    const two = new CircularStorage<number>({ maxSize: 2.9 });
+    [1, 2, 3].forEach((n) => two.push(n));
+    expect(two.getAll()).toEqual([2, 3]);
+
+    for (const maxSize of [-1, Number.NaN, Infinity, '5' as unknown as number])
+      expect(() => new CircularStorage({ maxSize })).toThrow(RangeError);
+  });
+
   it('without ttl nothing expires', () => {
     const storage = new CircularStorage<number>({ maxSize: 2 });
     storage.push(1);

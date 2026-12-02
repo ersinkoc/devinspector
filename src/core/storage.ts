@@ -21,7 +21,14 @@ export class CircularStorage<T> {
   private idCounter: number = 0;
 
   constructor(options: StorageOptions) {
-    this.maxSize = options.maxSize;
+    const { maxSize } = options;
+    if (typeof maxSize !== 'number' || !Number.isFinite(maxSize) || maxSize < 0) {
+      throw new RangeError(
+        `CircularStorage maxSize must be a non-negative finite number, got ${String(maxSize)}`
+      );
+    }
+    // Fractions are floored; 0 keeps nothing (as the inspectors' entry limits do).
+    this.maxSize = Math.floor(maxSize);
     this.ttl = options.ttl;
     this.onEvict = options.onEvict;
     this.buffer = new Array<StorageEntry<T> | undefined>(this.maxSize);
@@ -29,6 +36,8 @@ export class CircularStorage<T> {
 
   push(data: T): string {
     const id = `${Date.now()}-${++this.idCounter}`;
+    // maxSize 0 stores nothing (and the ring arithmetic below would divide by zero).
+    if (this.maxSize === 0) return id;
     const entry: StorageEntry<T> = {
       id,
       timestamp: Date.now(),

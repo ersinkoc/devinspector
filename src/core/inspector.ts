@@ -2,7 +2,7 @@ import { EventEmitter } from './event-emitter';
 import { CircularStorage, IndexedStorage } from './storage';
 import { PluginSystem } from './plugin-system';
 import type { DevInspectorConfig } from './config';
-import { defaultEnabled, hasDom } from './env';
+import { defaultEnabled, hasDom, normalizeLimit } from './env';
 
 export type { DevInspectorConfig };
 
@@ -154,6 +154,10 @@ export class DevInspector {
       hotkeys: { ...defaultConfig.hotkeys, ...config.hotkeys },
       features: { ...defaultConfig.features, ...config.features },
       networkFilters: { ...defaultConfig.networkFilters, ...config.networkFilters },
+      // Invalid limits (negative, NaN, Infinity) fall back to the defaults, as in DevInspector.
+      maxNetworkEntries: normalizeLimit(config.maxNetworkEntries, defaultConfig.maxNetworkEntries),
+      maxConsoleEntries: normalizeLimit(config.maxConsoleEntries, defaultConfig.maxConsoleEntries),
+      maxErrorEntries: normalizeLimit(config.maxErrorEntries, defaultConfig.maxErrorEntries),
     };
   }
 

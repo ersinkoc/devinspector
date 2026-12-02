@@ -75,20 +75,24 @@ export class PluginSystem {
       throw new Error(`Plugin "${pluginName}" is not registered`);
     }
 
-    if (plugin.disable) {
-      plugin.disable();
+    try {
+      if (plugin.disable) {
+        plugin.disable();
+      }
+
+      if (plugin.uninstall) {
+        await plugin.uninstall();
+      }
+    } finally {
+      // Removed even when disable()/uninstall() throws (the error still reaches the
+      // caller), so a broken plugin is not left registered and active.
+      this.plugins.delete(pluginName);
+      this.activePlugins.delete(pluginName);
+
+      this.context.events.emit('plugin:unregistered', {
+        name: pluginName,
+      });
     }
-
-    if (plugin.uninstall) {
-      await plugin.uninstall();
-    }
-
-    this.plugins.delete(pluginName);
-    this.activePlugins.delete(pluginName);
-
-    this.context.events.emit('plugin:unregistered', {
-      name: pluginName,
-    });
   }
 
   enable(pluginName: string): void {

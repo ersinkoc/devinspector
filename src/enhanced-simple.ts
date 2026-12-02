@@ -8,7 +8,7 @@
  */
 
 import type { DevInspectorConfig, InspectorPosition, PerformanceIssue } from './core/config';
-import { defaultEnabled, escapeHtml, hasDom } from './core/env';
+import { defaultEnabled, escapeHtml, hasDom, normalizeLimit as limit } from './core/env';
 import { EventEmitter } from './core/event-emitter';
 import { restorePatch } from './core/patches';
 import { PluginSystem, type Plugin } from './core/plugin-system';
@@ -158,12 +158,6 @@ let idCounter = 0;
 function nextId(): string {
   idCounter = (idCounter + 1) % Number.MAX_SAFE_INTEGER;
   return `${Date.now().toString(36)}-${idCounter.toString(36)}`;
-}
-
-function limit(value: unknown, fallback: number): number {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0
-    ? Math.floor(value)
-    : fallback;
 }
 
 function normalizeCombo(combo: unknown): string {

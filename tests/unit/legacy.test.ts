@@ -664,6 +664,30 @@ describe('legacy ErrorMonitor / ErrorTracker', () => {
     expect(track).toHaveBeenCalledTimes(calls);
   });
 
+  it('tracks rejection-shaped events in a runtime without PromiseRejectionEvent', () => {
+    expect(typeof (globalThis as Record<string, unknown>).PromiseRejectionEvent).toBe('undefined');
+    const seen: ErrorInfo[] = [];
+    const tracker = new ErrorTracker((info) => seen.push(info));
+    const reason = new Error('rejected');
+    tracker.trackError(
+      Object.assign(new Event('unhandledrejection'), {
+        reason,
+      }) as unknown as PromiseRejectionEvent,
+      'unhandledRejection'
+    );
+    tracker.trackError(
+      Object.assign(new Event('unhandledrejection'), {
+        reason: 'plain value',
+      }) as unknown as PromiseRejectionEvent,
+      'unhandledRejection'
+    );
+    expect(seen.map((info) => [info.type, info.message])).toEqual([
+      ['unhandledRejection', 'rejected'],
+      ['unhandledRejection', 'plain value'],
+    ]);
+    expect(seen[0]!.errorObject).toBe(reason);
+  });
+
   it('groups, de-duplicates and ignores errors', () => {
     const seen: ErrorInfo[] = [];
     const tracker = new ErrorTracker((info) => seen.push(info));
@@ -693,6 +717,48 @@ describe('legacy ErrorMonitor / ErrorTracker', () => {
     expect(tracker.getGroups()).toHaveLength(2);
     tracker.clearGroups();
     expect(tracker.getGroups()).toEqual([]);
+  });
+});
+
+describe('PluginSystem', () => {
+  it('removes a plugin whose uninstall() throws and still reports the error', async () => {
+    const inspector = new OriginalDevInspector({ enabled: false });
+    const system = inspector.getPluginSystem();
+    const unregistered = vi.fn();
+    inspector.on('plugin:unregistered', unregistered);
+    const broken = {
+      name: 'broken',
+      version: '1',
+      install: () => undefined,
+      uninstall: () => {
+        throw new Error('nope');
+      },
+    };
+    await system.register(broken);
+    await expect(system.unregister('broken')).rejects.toThrow('nope');
+    expect(system.has('broken')).toBe(false);
+    expect(system.isActive('broken')).toBe(false);
+    expect(unregistered).toHaveBeenCalledWith({ name: 'broken' });
+    await system.register({ ...broken, uninstall: () => undefined }); // the name is free again
+    expect(system.has('broken')).toBe(true);
+    inspector.destroy();
+  });
+
+  it('legacy inspector falls back to the default limits for invalid entry limits', () => {
+    const inspector = new OriginalDevInspector({
+      enabled: false,
+      maxNetworkEntries: -1,
+      maxConsoleEntries: Number.NaN,
+      maxErrorEntries: 0,
+    });
+    expect(inspector.getConfig()).toMatchObject({
+      maxNetworkEntries: 1000,
+      maxConsoleEntries: 500,
+      maxErrorEntries: 0,
+    });
+    inspector.getStorage('error').push({ message: 'x' });
+    expect(inspector.getStorage('error').getSize()).toBe(0);
+    inspector.destroy();
   });
 });
 
