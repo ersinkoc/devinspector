@@ -616,6 +616,32 @@ describe('legacy WebSocketMonitor / XHRInterceptor / ConsoleInterceptor', () => 
     XMLHttpRequest.prototype.send = send;
   });
 
+  it('XHRInterceptor passes open() arguments through as given (async: undefined means synchronous)', () => {
+    const open = XMLHttpRequest.prototype.open;
+    const calls: unknown[][] = [];
+    XMLHttpRequest.prototype.open = function (this: XMLHttpRequest, ...args: unknown[]) {
+      calls.push(args);
+    };
+    const interceptor = new XHRInterceptor({});
+    interceptor.install();
+    try {
+      const xhr = new XMLHttpRequest();
+      // WebIDL converts an explicit undefined `async` to false; defaulting it to true
+      // turned such synchronous requests into asynchronous ones.
+      (xhr.open as (...args: unknown[]) => void)('GET', '/a', undefined);
+      xhr.open('POST', '/b');
+      xhr.open('PUT', '/c', false, 'user', null);
+      expect(calls).toEqual([
+        ['GET', '/a', undefined],
+        ['POST', '/b'],
+        ['PUT', '/c', false, 'user', null],
+      ]);
+    } finally {
+      interceptor.uninstall();
+      XMLHttpRequest.prototype.open = open;
+    }
+  });
+
   it('ConsoleInterceptor passes results through and captures caller frames', () => {
     const saved = console.error;
     console.error = vi.fn(() => 'r');

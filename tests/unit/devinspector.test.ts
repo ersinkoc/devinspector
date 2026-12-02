@@ -611,7 +611,8 @@ describe('DevInspector (default export)', () => {
       expect(panel.style.display).toBe('flex');
       expect(widget.style.display).toBe('none');
       (panel.querySelector('[data-action="minimize"]') as HTMLElement).click();
-      expect(panel.style.height).toBe('48px');
+      // Sized by its header: a fixed 48px clipped the 52px header (and its buttons).
+      expect(panel.style.height).toBe('auto');
       expect(panel.querySelector('[data-tab]')).toBeNull();
       inspector.minimize();
       (panel.querySelector('[data-action="close"]') as HTMLElement).click();
@@ -701,7 +702,7 @@ describe('DevInspector (default export)', () => {
       press('D', { ctrlKey: true, shiftKey: true });
       expect(panel.style.display).toBe('flex');
       press('M', { ctrlKey: true, shiftKey: true });
-      expect(panel.style.height).toBe('48px');
+      expect(panel.style.height).toBe('auto');
       press('D', { ctrlKey: true, shiftKey: true });
       expect(panel.style.display).toBe('none');
       inspector.hide();
@@ -715,7 +716,7 @@ describe('DevInspector (default export)', () => {
       press('i', { altKey: true });
       expect(panel.style.display).toBe('flex');
       press('M', { ctrlKey: true, shiftKey: true });
-      expect(panel.style.height).not.toBe('48px');
+      expect(panel.style.height).toBe('650px');
     });
   });
 

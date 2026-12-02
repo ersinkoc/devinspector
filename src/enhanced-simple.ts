@@ -423,7 +423,8 @@ export class EnhancedDevInspector {
   minimize(): void {
     if (!this.isEnabled) return;
     this.isMinimized = !this.isMinimized;
-    if (this.panel) this.panel.style.height = this.isMinimized ? '48px' : '650px';
+    // Minimized, the panel is as tall as its header (a fixed height clipped it).
+    if (this.panel) this.panel.style.height = this.isMinimized ? 'auto' : '650px';
     this.render();
     this.events.emit('inspector:minimize', this.isMinimized);
   }

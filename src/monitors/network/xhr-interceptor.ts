@@ -41,13 +41,12 @@ export class XHRInterceptor {
 
     XMLHttpRequest.prototype.open = function (
       this: ExtendedXMLHttpRequest,
-      method: string,
-      url: string | URL,
-      async: boolean = true,
-      username?: string | null,
-      password?: string | null
+      ...args: [method: string, url: string | URL, ...rest: unknown[]]
     ): void {
-      const result = self.originalOpen.apply(this, [method, url, async, username, password] as any);
+      // The arguments go through as given: an explicit `async: undefined` means a
+      // synchronous request, and the native open() distinguishes 2 from 3+ arguments.
+      const result = self.originalOpen.apply(this, args as any);
+      const [method, url] = args;
       // open() on a request in flight cancels it without abort/loadend events.
       this._devinspectorCancel?.();
       this._devinspectorId = generateId();
