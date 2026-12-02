@@ -1,6 +1,6 @@
 {
   "name": "@oxog/devinspector",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "description": "Developer inspector panel for web apps: network, console, performance and error capture with a floating UI",
   "type": "module",
   "main": "./dist/index.cjs",
