@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-02
+
 ### Added
 - Real-browser test suite (`npm run test:browser`, `vitest.config.browser.mts`, `tests/browser`; Vitest browser mode with Playwright's Chromium): the browser's own `fetch` (responses still readable by the app, streaming downloads, streaming uploads with `duplex: 'half'` against a local HTTP/2 server, aborts, detached calls), the `XMLHttpRequest` lifecycle (abort, `open()` on a request in flight, synchronous requests and the errors the native methods throw), legacy WebSocket capture against a local echo server, console capture, the panel showing captured markup as text (nothing in it runs), real clicks and hotkeys, and `destroy()` giving back the native `fetch`, `XMLHttpRequest`, `WebSocket`, `sendBeacon` and `console` methods by identity for every destroy order. It runs in the `Browser tests` workflow, not in `npm run check`; locally `PW_CHANNEL=chrome npm run test:browser` uses an installed Chrome.
 
