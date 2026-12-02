@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- A plugin whose `install()` had not finished when `destroy()` ran (a plugin from the `plugins` option with `destroy()` in the same tick, as in React StrictMode or HMR cleanup, or an un-awaited `use()`) was never uninstalled, so its listeners and timers outlived the inspector. It is now uninstalled as soon as `install()` finishes, and that `use()` call rejects with "DevInspector has been destroyed".
+- An `XMLHttpRequest` `send()` that throws (a second `send()` on a request in flight, or a synchronous request's network error) left the real request stuck as "pending" and gave its status to a phantom entry. The failed `send()` is now recorded as its own error entry and the request in flight keeps its own result.
+- Destroying several inspectors in an order other than the reverse of creation left `window.fetch`, the `console` methods and `XMLHttpRequest.prototype.open/send` wrapped by a dead inspector after the last one was destroyed. `destroy()` now skips over such leftover wrappers, so the original APIs come back in any order.
+
 ## [1.4.1] - 2026-12-02
 
 ### Fixed

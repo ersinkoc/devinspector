@@ -143,6 +143,20 @@ const PALETTES = {
   },
 };
 
+/**
+ * Replacements that destroy() could not remove because something else wrapped
+ * them, mapped to the value they wrap. A later restore skips over them, so
+ * destroying several inspectors in any order still ends at the original API.
+ */
+const retiredReplacements = new WeakMap<object, unknown>();
+
+function unwrapRetired(value: unknown): unknown {
+  let current = value;
+  while (current !== null && typeof current === 'function' && retiredReplacements.has(current))
+    current = retiredReplacements.get(current);
+  return current;
+}
+
 let idCounter = 0;
 function nextId(): string {
   idCounter = (idCounter + 1) % Number.MAX_SAFE_INTEGER;
@@ -329,7 +343,10 @@ export class EnhancedDevInspector {
     this.mountWhenReady();
 
     for (const plugin of config.plugins ?? []) {
-      this.use(plugin).catch((error) => this.reportInternal('Failed to register plugin', error));
+      this.use(plugin).catch((error) => {
+        // After destroy() the plugin was uninstalled again; nothing to report.
+        if (!this.destroyed) this.reportInternal('Failed to register plugin', error);
+      });
     }
     this.events.emit('inspector:ready');
   }
@@ -520,7 +537,16 @@ export class EnhancedDevInspector {
   /** Installs a plugin. Resolves once the plugin's install() has finished. */
   use(plugin: Plugin): Promise<void> {
     if (this.destroyed) return Promise.reject(new Error('DevInspector has been destroyed'));
-    return this.pluginSystem.register(plugin);
+    return this.pluginSystem.register(plugin).then(async () => {
+      if (!this.destroyed) return;
+      // destroy() ran while install() was pending and could not see the plugin yet.
+      await this.pluginSystem
+        .unregister(plugin.name)
+        .catch((error) =>
+          this.reportInternal(`Failed to uninstall plugin "${plugin.name}"`, error)
+        );
+      throw new Error('DevInspector has been destroyed');
+    });
   }
 
   on<K extends keyof DevInspectorEvents & string>(
@@ -637,10 +663,13 @@ export class EnhancedDevInspector {
     this.destroyed = true;
 
     for (const patch of this.patches.reverse()) {
+      const target = patch.target as Record<string, unknown>;
       // Only restore when nobody has wrapped our replacement since; otherwise the
-      // replacement stays in place but passes straight through (destroyed flag).
-      if ((patch.target as Record<string, unknown>)[patch.key] === patch.replacement)
-        (patch.target as Record<string, unknown>)[patch.key] = patch.original;
+      // replacement stays in place but passes straight through (destroyed flag),
+      // and is skipped when the wrapper on top of it is restored by an inspector.
+      if (target[patch.key] === patch.replacement)
+        target[patch.key] = unwrapRetired(patch.original);
+      else retiredReplacements.set(patch.replacement as object, patch.original);
     }
     this.patches = [];
     for (const cleanup of this.cleanups.splice(0)) {
@@ -838,8 +867,16 @@ export class EnhancedDevInspector {
 
     const send = function (this: XMLHttpRequest, ...args: unknown[]) {
       const state = self.xhrState.get(this);
-      if (state) self.capture(() => self.trackXhr(this, state));
-      return Reflect.apply(originalSend, this, args) as unknown;
+      const tracking: { fail?: (error: unknown) => void } = {};
+      if (state) self.capture(() => (tracking.fail = self.trackXhr(this, state)));
+      try {
+        return Reflect.apply(originalSend, this, args) as unknown;
+      } catch (error) {
+        // send() threw (e.g. InvalidStateError on a second send(), or a synchronous
+        // NetworkError): no request was started by this call.
+        tracking.fail?.(error);
+        throw error;
+      }
     };
 
     this.patch(proto, 'open', open);
@@ -855,7 +892,9 @@ export class EnhancedDevInspector {
       start?: number;
       failure?: string;
     }
-  ): void {
+  ): (error: unknown) => void {
+    const previous = { entry: state.entry, start: state.start, failure: state.failure };
+    let settled = false;
     const entry: InspectorNetworkEntry = {
       id: nextId(),
       type: 'xhr',
@@ -864,8 +903,9 @@ export class EnhancedDevInspector {
       status: 'pending',
       timestamp: Date.now(),
     };
+    const startedAt = performance.now();
     state.entry = entry;
-    state.start = performance.now();
+    state.start = startedAt;
     state.failure = undefined;
     const fail = (reason: string) => () => {
       state.failure = reason;
@@ -873,12 +913,16 @@ export class EnhancedDevInspector {
     const onError = fail('Network error');
     const onAbort = fail('Request aborted');
     const onTimeout = fail('Request timed out');
-    const onLoadEnd = () => {
+    const detach = () => {
       xhr.removeEventListener('error', onError);
       xhr.removeEventListener('abort', onAbort);
       xhr.removeEventListener('timeout', onTimeout);
       xhr.removeEventListener('loadend', onLoadEnd);
-      if (state.entry !== entry || this.destroyed) return;
+    };
+    const onLoadEnd = () => {
+      detach();
+      if (settled || state.entry !== entry || this.destroyed) return;
+      settled = true;
       const duration = performance.now() - (state.start ?? performance.now());
       const failed = state.failure !== undefined || xhr.status === 0;
       this.capture(() =>
@@ -895,6 +939,23 @@ export class EnhancedDevInspector {
     xhr.addEventListener('timeout', onTimeout);
     xhr.addEventListener('loadend', onLoadEnd);
     this.addNetworkEntry(entry);
+    // Called when send() throws: the request already in flight (if any) keeps its
+    // own entry, and this attempt is recorded as failed.
+    return (error: unknown) => {
+      detach();
+      if (settled) return;
+      settled = true;
+      if (state.entry === entry) Object.assign(state, previous);
+      if (this.destroyed) return;
+      this.capture(() =>
+        this.finishNetworkEntry(
+          entry,
+          'error',
+          performance.now() - startedAt,
+          error instanceof Error ? error.message : String(error)
+        )
+      );
+    };
   }
 
   private interceptConsole(): void {

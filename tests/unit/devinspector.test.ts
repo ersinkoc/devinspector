@@ -328,6 +328,28 @@ describe('DevInspector (default export)', () => {
         error: 'Request aborted',
       });
     });
+
+    it('a send() that throws does not take over the request already in flight', async () => {
+      const inspector = make();
+      const xhr = new XMLHttpRequest();
+      xhr.open('GET', 'data:text/plain,hello');
+      const done = new Promise((resolve) => xhr.addEventListener('loadend', resolve));
+      xhr.send();
+      let thrown: unknown;
+      try {
+        xhr.send(); // InvalidStateError: already sent
+      } catch (error) {
+        thrown = error;
+      }
+      expect((thrown as Error).name).toBe('InvalidStateError');
+      await done;
+      await flush();
+      const [failedSend, request] = inspector.getEntries('network');
+      expect(request).toMatchObject({ url: 'data:text/plain,hello', status: 200 });
+      expect(failedSend).toMatchObject({ url: 'data:text/plain,hello', status: 'error' });
+      expect(failedSend!.error).toContain((thrown as Error).message);
+      expect(xhr.responseText).toBe('hello');
+    });
   });
 
   describe('console interception', () => {
@@ -486,6 +508,22 @@ describe('DevInspector (default export)', () => {
       await window.fetch('/still-works');
       expect(baseFetch).toHaveBeenCalledWith('/still-works');
       expect(inspector.getEntries('network')).toHaveLength(0);
+    });
+
+    it('restores the original APIs when several inspectors are destroyed in any order', () => {
+      const log = console.log;
+      const open = XMLHttpRequest.prototype.open;
+      const send = XMLHttpRequest.prototype.send;
+      const first = make();
+      const second = make();
+      const third = make();
+      second.destroy();
+      first.destroy();
+      third.destroy();
+      expect(window.fetch).toBe(baseFetch);
+      expect(console.log).toBe(log);
+      expect(XMLHttpRequest.prototype.open).toBe(open);
+      expect(XMLHttpRequest.prototype.send).toBe(send);
     });
 
     it('stops the frame loop', () => {
@@ -733,6 +771,37 @@ describe('DevInspector (default export)', () => {
       expect(context.storage.console).toEqual([]);
       expect(context.storage.errors).toEqual([]);
       expect(context.storage.metrics).toEqual([]);
+    });
+
+    it('uninstalls a plugin whose install() finishes after destroy()', async () => {
+      let finishInstall!: () => void;
+      const order: string[] = [];
+      const configUninstall = vi.fn();
+      const report = vi.spyOn(console, 'error');
+      const inspector = make({
+        plugins: [
+          {
+            name: 'configured',
+            version: '1',
+            install: () => undefined,
+            uninstall: configUninstall,
+          },
+        ],
+      });
+      const pending = inspector.use({
+        name: 'slow',
+        version: '1',
+        install: () => new Promise<void>((resolve) => (finishInstall = resolve)),
+        uninstall: () => void order.push('uninstalled'),
+      });
+      inspector.destroy();
+      await flush();
+      expect(configUninstall).toHaveBeenCalledTimes(1);
+      expect(order).toEqual([]);
+      finishInstall();
+      await expect(pending).rejects.toThrow('destroyed');
+      expect(order).toEqual(['uninstalled']);
+      expect(report).not.toHaveBeenCalled();
     });
 
     it('reports a failing config plugin instead of rejecting unhandled', async () => {
