@@ -10,6 +10,7 @@
 import type { DevInspectorConfig, InspectorPosition, PerformanceIssue } from './core/config';
 import { defaultEnabled, escapeHtml, hasDom } from './core/env';
 import { EventEmitter } from './core/event-emitter';
+import { restorePatch } from './core/patches';
 import { PluginSystem, type Plugin } from './core/plugin-system';
 import { VERSION } from './version';
 
@@ -152,20 +153,6 @@ const PALETTES = {
     code: '#f3f4f6',
   },
 };
-
-/**
- * Replacements that destroy() could not remove because something else wrapped
- * them, mapped to the value they wrap. A later restore skips over them, so
- * destroying several inspectors in any order still ends at the original API.
- */
-const retiredReplacements = new WeakMap<object, unknown>();
-
-function unwrapRetired(value: unknown): unknown {
-  let current = value;
-  while (current !== null && typeof current === 'function' && retiredReplacements.has(current))
-    current = retiredReplacements.get(current);
-  return current;
-}
 
 let idCounter = 0;
 function nextId(): string {
@@ -670,13 +657,9 @@ export class EnhancedDevInspector {
     this.destroyed = true;
 
     for (const patch of this.patches.reverse()) {
-      const target = patch.target as Record<string, unknown>;
-      // Only restore when nobody has wrapped our replacement since; otherwise the
-      // replacement stays in place but passes straight through (destroyed flag),
-      // and is skipped when the wrapper on top of it is restored by an inspector.
-      if (target[patch.key] === patch.replacement)
-        target[patch.key] = unwrapRetired(patch.original);
-      else retiredReplacements.set(patch.replacement as object, patch.original);
+      // Only restored when nobody has wrapped our replacement since; otherwise the
+      // replacement stays in place but passes straight through (destroyed flag).
+      restorePatch(patch.target, patch.key, patch.replacement, patch.original);
     }
     this.patches = [];
     for (const cleanup of this.cleanups.splice(0)) {

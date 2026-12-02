@@ -7,21 +7,8 @@ export class ErrorMonitor {
   private errorTracker: ErrorTracker;
   private sourceMapSupport: SourceMapSupport;
   private isActive: boolean = false;
-  private originalHandlers: {
-    error: OnErrorEventHandler | null;
-    unhandledrejection: ((event: PromiseRejectionEvent) => any) | null;
-  } = {
-    error: null,
-    unhandledrejection: null,
-  };
-
-  private installedHandlers: {
-    error: OnErrorEventHandler | null;
-    unhandledrejection: ((event: PromiseRejectionEvent) => any) | null;
-  } = {
-    error: null,
-    unhandledrejection: null,
-  };
+  /** Set while a window error/rejection event is being tracked (vs. trackError()). */
+  private trackingUncaught = false;
 
   constructor(inspector: DevInspector) {
     this.inspector = inspector;
@@ -44,76 +31,39 @@ export class ErrorMonitor {
     this.isActive = false;
   }
 
+  // One subscription per event type: window.onerror / onunhandledrejection are left
+  // to the page (setting them as well reported every error twice and returning true
+  // from onerror hid the error from the browser console).
   private installErrorHandlers(): void {
-    // Save original handlers
-    this.originalHandlers.error = window.onerror;
-    this.originalHandlers.unhandledrejection = window.onunhandledrejection;
-
-    // Install error handler
-    window.onerror = (message, source, lineno, colno, error) => {
-      const errorEvent = new ErrorEvent('error', {
-        // eslint-disable-next-line @typescript-eslint/no-base-to-string -- onerror passes a string or an Event
-        message: String(message),
-        filename: source,
-        lineno,
-        colno,
-        error,
-      });
-
-      this.errorTracker.trackError(errorEvent, 'error');
-
-      // Call original handler if exists
-      if (this.originalHandlers.error) {
-        return this.originalHandlers.error(message, source, lineno, colno, error);
-      }
-
-      return true; // Prevent default browser error handling
-    };
-
-    // Install unhandled rejection handler
-    window.onunhandledrejection = (event) => {
-      this.errorTracker.trackError(event, 'unhandledRejection');
-
-      // Call original handler if exists
-      if (this.originalHandlers.unhandledrejection) {
-        return this.originalHandlers.unhandledrejection(event);
-      }
-
-      return true; // Prevent default browser error handling
-    };
-
-    this.installedHandlers = {
-      error: window.onerror,
-      unhandledrejection: window.onunhandledrejection,
-    };
-
-    // Also use addEventListener for better coverage
     window.addEventListener('error', this.handleErrorEvent);
     window.addEventListener('unhandledrejection', this.handleRejectionEvent);
   }
 
   private uninstallErrorHandlers(): void {
-    // Restore the original handlers, unless someone has replaced ours since.
-    if (window.onerror === this.installedHandlers.error)
-      window.onerror = this.originalHandlers.error;
-    if (window.onunhandledrejection === this.installedHandlers.unhandledrejection)
-      window.onunhandledrejection = this.originalHandlers.unhandledrejection;
-    this.installedHandlers = { error: null, unhandledrejection: null };
-
-    // Remove event listeners
     window.removeEventListener('error', this.handleErrorEvent);
     window.removeEventListener('unhandledrejection', this.handleRejectionEvent);
   }
 
   private handleErrorEvent = (event: ErrorEvent): void => {
-    this.errorTracker.trackError(event, 'error');
+    this.trackUncaught(() => this.errorTracker.trackError(event, 'error'));
   };
 
   private handleRejectionEvent = (event: PromiseRejectionEvent): void => {
-    this.errorTracker.trackError(event, 'unhandledRejection');
+    this.trackUncaught(() => this.errorTracker.trackError(event, 'unhandledRejection'));
   };
 
+  private trackUncaught(track: () => void): void {
+    this.trackingUncaught = true;
+    try {
+      track();
+    } finally {
+      this.trackingUncaught = false;
+    }
+  }
+
   private async handleError(errorInfo: ErrorInfo): Promise<void> {
+    // Window errors and rejections are uncaught; errors passed to trackError() are caught.
+    const uncaught = this.trackingUncaught;
     // Enhance stack trace with source maps if available
     if (errorInfo.stack && this.sourceMapSupport.isEnabled()) {
       try {
@@ -128,17 +78,10 @@ export class ErrorMonitor {
     storage.push(errorInfo);
 
     // Emit events
-    this.inspector
-      .getEvents()
-      .emit(errorInfo.type === 'unhandledRejection' ? 'error:uncaught' : 'error:caught', errorInfo);
+    this.inspector.getEvents().emit(uncaught ? 'error:uncaught' : 'error:caught', errorInfo);
 
     // Call error callback
     this.inspector.getConfig().onError?.(new Error(errorInfo.message));
-
-    // Log to console in development
-    if (this.inspector.getConfig().enabled) {
-      console.error('[DevInspector] Error captured:', errorInfo);
-    }
   }
 
   // Public API

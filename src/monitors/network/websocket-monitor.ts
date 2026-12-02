@@ -1,3 +1,4 @@
+import { restorePatch } from '../../core/patches';
 import { generateId } from '../../core/utils';
 
 export interface WebSocketConnection {
@@ -188,9 +189,7 @@ export class WebSocketMonitor {
   }
 
   uninstall(): void {
-    if (this.installed && window.WebSocket === this.installed) {
-      window.WebSocket = this.originalWebSocket;
-    }
+    if (this.installed) restorePatch(window, 'WebSocket', this.installed, this.originalWebSocket);
     this.installed = null;
     this.connections.clear();
   }

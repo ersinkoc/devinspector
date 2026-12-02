@@ -1,3 +1,4 @@
+import { restorePatch } from '../../core/patches';
 import { generateId } from '../../core/utils';
 
 export interface NetworkRequest {
@@ -206,9 +207,7 @@ export class FetchInterceptor {
   }
 
   uninstall(): void {
-    if (this.installed && window.fetch === this.installed) {
-      window.fetch = this.originalFetch;
-    }
+    if (this.installed) restorePatch(window, 'fetch', this.installed, this.originalFetch);
     this.installed = null;
     this.requestMap.clear();
   }

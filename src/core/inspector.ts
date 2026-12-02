@@ -64,6 +64,7 @@ export class DevInspector {
   private cleanupFunctions: (() => void)[] = [];
   private initPromise: Promise<void> | null = null;
   private destroyed: boolean = false;
+  private uninstallingPlugins = new Set<string>();
 
   constructor(config: DevInspectorConfig = {}) {
     if (DevInspector.instance) {
@@ -174,7 +175,6 @@ export class DevInspector {
       await this.registerPlugins();
       if (this.destroyed) return this.teardown();
       this.setupHotkeys();
-      this.setupErrorHandlers();
 
       this.initialized = true;
       this.events.emit('inspector:ready');
@@ -274,38 +274,6 @@ export class DevInspector {
     this.cleanupFunctions.push(() => document.removeEventListener('keydown', handleKeydown));
   }
 
-  private setupErrorHandlers(): void {
-    if (!this.config.features.errors) return;
-
-    const handleError = (event: ErrorEvent) => {
-      this.events.emit('error:uncaught', {
-        message: event.message,
-        filename: event.filename,
-        lineno: event.lineno,
-        colno: event.colno,
-        error: event.error,
-        timestamp: Date.now(),
-      });
-    };
-
-    const handleRejection = (event: PromiseRejectionEvent) => {
-      this.events.emit('error:uncaught', {
-        message: 'Unhandled promise rejection',
-        reason: event.reason,
-        promise: event.promise,
-        timestamp: Date.now(),
-      });
-    };
-
-    window.addEventListener('error', handleError);
-    window.addEventListener('unhandledrejection', handleRejection);
-
-    this.cleanupFunctions.push(() => {
-      window.removeEventListener('error', handleError);
-      window.removeEventListener('unhandledrejection', handleRejection);
-    });
-  }
-
   private getKeyCombo(event: KeyboardEvent): string {
     const parts: string[] = [];
     if (event.ctrlKey) parts.push('ctrl');
@@ -372,6 +340,23 @@ export class DevInspector {
 
     this.cleanupFunctions.forEach((cleanup) => cleanup());
     this.cleanupFunctions = [];
+
+    this.uninstallPlugins();
+  }
+
+  /** Disables and uninstalls every registered plugin; failures are reported, not thrown. */
+  private uninstallPlugins(names = this.pluginSystem.getAll().map((plugin) => plugin.name)): void {
+    for (const name of names) {
+      // teardown() can run twice (destroy() during init); uninstall each plugin once.
+      if (this.uninstallingPlugins.has(name)) continue;
+      this.uninstallingPlugins.add(name);
+      this.pluginSystem
+        .unregister(name)
+        .catch((error) => {
+          console.error(`DevInspector: failed to uninstall plugin "${name}"`, error);
+        })
+        .finally(() => this.uninstallingPlugins.delete(name));
+    }
   }
 
   destroy(): void {
@@ -411,7 +396,13 @@ export class DevInspector {
   }
 
   async use(plugin: any): Promise<void> {
+    if (this.destroyed) throw new Error('DevInspector has been destroyed');
     await this.pluginSystem.register(plugin);
+    if (this.destroyed) {
+      // destroy() ran while install() was pending and could not see the plugin yet.
+      this.uninstallPlugins([plugin.name]);
+      throw new Error('DevInspector has been destroyed');
+    }
   }
 
   export(): any {

@@ -17,12 +17,12 @@ export default defineConfig({
         // Re-based for vitest 4, whose AST-aware v8 coverage counts every branch
         // of unexecuted code: the same tests measured 63/66/76/63 under vitest 3
         // and 59.97/61.69/47.63/59 under vitest 4 (lines/functions/branches/statements).
-        // Raised after the legacy WebSocket/error/UI teardown tests, which measure
-        // 63.0-63.2/64.6/50.9-51.2/61.9-62.1 (async legacy paths vary slightly per run).
-        lines: 62,
-        functions: 64,
-        branches: 50,
-        statements: 61,
+        // Raised after the legacy teardown, XHR and storage tests, which measure
+        // 67.3-67.4/70.5/52.4-52.6/66.1-66.2 (async legacy paths vary slightly per run).
+        lines: 67,
+        functions: 70,
+        branches: 52,
+        statements: 65.5,
       },
     },
   },

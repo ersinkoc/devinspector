@@ -203,29 +203,79 @@ describe('legacy OriginalDevInspector', () => {
     expect(document.body.children).toHaveLength(0);
   });
 
-  it('restores window.onerror on destroy() but keeps a handler set by the app since', async () => {
-    const report = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  it('leaves window.onerror to the page and reports each error once', async () => {
     const previous = () => false;
     window.onerror = previous;
     try {
-      let inspector = await started();
-      expect(window.onerror).not.toBe(previous);
-      window.dispatchEvent(new ErrorEvent('error', { message: 'captured', error: new Error('x') }));
+      const inspector = await started();
+      inspector.show();
+      expect(window.onerror).toBe(previous);
+      const events: string[] = [];
+      inspector.on('error:uncaught', () => events.push('uncaught'));
+      inspector.on('error:caught', () => events.push('caught'));
+      const shown = () => document.querySelectorAll('.devinspector-error-message').length;
+      window.dispatchEvent(new ErrorEvent('error', { message: 'boom', error: new Error('boom') }));
       await wait(0);
-      expect(inspector.getStorage('error').getSize()).toBeGreaterThan(0);
+      expect(events).toEqual(['uncaught']);
+      expect(inspector.getStorage('error').getSize()).toBe(1);
+      expect(shown()).toBe(1);
+
+      // jsdom has no PromiseRejectionEvent; browsers dispatch one per rejection.
+      class RejectionEvent extends Event {
+        constructor(
+          type: string,
+          public reason: unknown,
+          public promise: Promise<unknown>
+        ) {
+          super(type);
+        }
+      }
+      vi.stubGlobal('PromiseRejectionEvent', RejectionEvent);
+      const reason = new Error('rejected');
+      const promise = Promise.reject(reason);
+      promise.catch(() => undefined);
+      window.dispatchEvent(new RejectionEvent('unhandledrejection', reason, promise));
+      await wait(0);
+      expect(events).toEqual(['uncaught', 'uncaught']);
+      expect(inspector.getStorage('error').getSize()).toBe(2);
+      expect(shown()).toBe(2);
+
       inspector.destroy();
       expect(window.onerror).toBe(previous);
-
-      inspector = await started();
-      const app = () => false;
-      window.onerror = app;
-      inspector.destroy();
-      expect(window.onerror).toBe(app);
     } finally {
       window.onerror = null;
-      window.onunhandledrejection = null;
-      report.mockRestore();
     }
+  });
+
+  it('destroy() disables and uninstalls plugins, including one still installing', async () => {
+    const report = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const order: string[] = [];
+    const plugin = (name: string, install: () => void | Promise<void> = () => undefined) => ({
+      name,
+      version: '1',
+      install,
+      disable: () => void order.push(`disable ${name}`),
+      uninstall: () => void order.push(`uninstall ${name}`),
+    });
+    const inspector = await started({ plugins: [plugin('configured')] });
+    await inspector.use(plugin('used'));
+    let finishInstall!: () => void;
+    const pending = inspector.use(
+      plugin('slow', () => new Promise<void>((resolve) => (finishInstall = resolve)))
+    );
+    inspector.destroy();
+    await wait(0);
+    expect(order).toEqual([
+      'disable configured',
+      'uninstall configured',
+      'disable used',
+      'uninstall used',
+    ]);
+    finishInstall();
+    await expect(pending).rejects.toThrow('destroyed');
+    expect(order.slice(4)).toEqual(['disable slow', 'uninstall slow']);
+    await expect(inspector.use(plugin('late'))).rejects.toThrow('destroyed');
+    expect(report).not.toHaveBeenCalled();
   });
 });
 
@@ -451,6 +501,105 @@ describe('legacy WebSocketMonitor / XHRInterceptor / ConsoleInterceptor', () => 
       XMLHttpRequest.prototype.open = open;
       XMLHttpRequest.prototype.send = send;
     }
+  });
+
+  it('XHRInterceptor reports a reused request once and closes one cancelled by open()', () => {
+    /** Spec behaviour: open() on a request in flight cancels it without abort/loadend. */
+    class SpecXHR extends EventTarget {
+      static readonly DONE = 4;
+      readyState = 0;
+      status = 0;
+      statusText = '';
+      responseType = '';
+      responseText = 'ok';
+      upload = new EventTarget();
+      private inFlight = false;
+      open(_method: string, _url: string) {
+        this.inFlight = false;
+        this.readyState = 1;
+      }
+      setRequestHeader() {}
+      getAllResponseHeaders() {
+        return '';
+      }
+      send() {
+        if (this.inFlight) throw new DOMException('already sent', 'InvalidStateError');
+        this.inFlight = true;
+      }
+      complete() {
+        this.inFlight = false;
+        this.readyState = 4;
+        this.status = 200;
+        this.dispatchEvent(
+          new ProgressEvent('progress', { lengthComputable: true, loaded: 1, total: 1 })
+        );
+        this.dispatchEvent(new Event('load'));
+        this.dispatchEvent(new Event('loadend'));
+      }
+    }
+    vi.stubGlobal('XMLHttpRequest', SpecXHR);
+    const requests: string[] = [];
+    const responses: string[] = [];
+    const errors: string[] = [];
+    const progress: string[] = [];
+    const interceptor = new XHRInterceptor({
+      onRequest: (request) => requests.push(request.id),
+      onResponse: (response) => responses.push(response.id),
+      onError: (error) => errors.push(`${error.id} ${error.message}`),
+      onProgress: (event) => progress.push(event.id),
+    });
+    interceptor.install();
+    try {
+      const xhr = new XMLHttpRequest() as unknown as SpecXHR;
+      for (let i = 0; i < 3; i++) {
+        xhr.open('GET', `/r${i}`);
+        xhr.send();
+        xhr.complete();
+      }
+      expect(responses).toEqual(requests);
+      expect(progress).toEqual(requests);
+
+      xhr.open('GET', '/cancelled');
+      xhr.send();
+      expect(() => xhr.send()).toThrow(); // second send() while in flight: not tracked
+      expect(requests).toHaveLength(4);
+      const cancelled = requests[3]!;
+      xhr.open('GET', '/next'); // cancels the request in flight
+      expect(errors).toEqual([`${cancelled} Request aborted`]);
+      xhr.send();
+      xhr.complete();
+      expect(responses).toEqual([...requests.slice(0, 3), requests[4]]);
+    } finally {
+      interceptor.uninstall();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('restores the original APIs when monitors are uninstalled in any order', () => {
+    const Native = fakeWebSocketClass();
+    window.WebSocket = Native;
+    const baseFetch = async () => new Response('ok');
+    window.fetch = baseFetch;
+    const open = XMLHttpRequest.prototype.open;
+    const send = XMLHttpRequest.prototype.send;
+    const log = console.log;
+    const monitors = () => [
+      new FetchInterceptor(),
+      new XHRInterceptor(),
+      new WebSocketMonitor(),
+      new ConsoleInterceptor(),
+    ];
+    const first = monitors();
+    first.forEach((monitor) => monitor.install());
+    const second = monitors();
+    second.forEach((monitor) => monitor.install());
+    first.forEach((monitor) => monitor.uninstall());
+    second.forEach((monitor) => monitor.uninstall());
+    expect(window.fetch).toBe(baseFetch);
+    expect(XMLHttpRequest.prototype.open).toBe(open);
+    expect(XMLHttpRequest.prototype.send).toBe(send);
+    expect(window.WebSocket).toBe(Native);
+    expect(console.log).toBe(log);
   });
 
   it('XHRInterceptor restores only methods it still owns', () => {

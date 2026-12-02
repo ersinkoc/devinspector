@@ -1,3 +1,4 @@
+import { restorePatch } from '../../core/patches';
 import { generateId } from '../../core/utils';
 import { type NetworkRequest, type NetworkResponse, type NetworkError } from './fetch-interceptor';
 
@@ -15,6 +16,8 @@ interface ExtendedXMLHttpRequest extends XMLHttpRequest {
   _devinspectorUrl?: string;
   _devinspectorRequestHeaders?: Record<string, string>;
   _devinspectorRequestBody?: any;
+  /** Set while a tracked request is in flight: reports it as aborted and detaches its listeners. */
+  _devinspectorCancel?: () => void;
 }
 
 export class XHRInterceptor {
@@ -44,12 +47,14 @@ export class XHRInterceptor {
       username?: string | null,
       password?: string | null
     ): void {
+      const result = self.originalOpen.apply(this, [method, url, async, username, password] as any);
+      // open() on a request in flight cancels it without abort/loadend events.
+      this._devinspectorCancel?.();
       this._devinspectorId = generateId();
       this._devinspectorMethod = method;
       this._devinspectorUrl = url.toString();
       this._devinspectorRequestHeaders = {};
-
-      return self.originalOpen.apply(this, [method, url, async, username, password] as any);
+      return result;
     };
 
     XMLHttpRequest.prototype.setRequestHeader = function (
@@ -68,13 +73,19 @@ export class XHRInterceptor {
       this: ExtendedXMLHttpRequest,
       body?: Document | XMLHttpRequestBodyInit | null
     ): void {
-      // Uninstalled but still wrapped by someone else: pass straight through.
-      if (!self.installed) return self.originalSend.apply(this, [body] as any);
-      this._devinspectorStartTime = performance.now();
+      // Uninstalled but still wrapped by someone else, or a second send() on a request
+      // in flight (the native send() throws): pass straight through.
+      if (!self.installed || this._devinspectorCancel)
+        return self.originalSend.apply(this, [body] as any);
+      // eslint-disable-next-line @typescript-eslint/no-this-alias
+      const xhr = this;
+      const id = this._devinspectorId!;
+      const startTime = performance.now();
+      this._devinspectorStartTime = startTime;
       this._devinspectorRequestBody = self.sanitizeBody(body);
 
       const request: NetworkRequest = {
-        id: this._devinspectorId!,
+        id,
         method: this._devinspectorMethod!,
         url: this._devinspectorUrl!,
         headers: this._devinspectorRequestHeaders || {},
@@ -85,44 +96,50 @@ export class XHRInterceptor {
 
       self.handlers.onRequest?.(request);
 
-      // Track upload progress
-      if (this.upload && self.handlers.onProgress) {
-        this.upload.addEventListener('progress', (event) => {
-          if (event.lengthComputable) {
-            self.handlers.onProgress!({
-              id: this._devinspectorId!,
-              loaded: event.loaded,
-              total: event.total,
-            });
-          }
-        });
-      }
+      // Listeners belong to this one request and are removed when it ends, so a
+      // reused XHR reports every response once.
+      const listeners: [EventTarget, string, (event: any) => void][] = [];
+      const listen = (target: EventTarget, type: string, handler: (event: any) => void) => {
+        target.addEventListener(type, handler);
+        listeners.push([target, type, handler]);
+      };
+      let ended = false;
+      const detach = () => {
+        ended = true;
+        for (const [target, type, handler] of listeners) target.removeEventListener(type, handler);
+        listeners.length = 0;
+        if (xhr._devinspectorCancel === cancel) xhr._devinspectorCancel = undefined;
+      };
+      const fail = (message: string) => {
+        self.handlers.onError?.({ id, message, timestamp: Date.now() });
+      };
+      const cancel = () => {
+        detach();
+        fail('Request aborted');
+      };
 
-      // Track download progress
+      const onProgress = (event: ProgressEvent) => {
+        if (event.lengthComputable) {
+          self.handlers.onProgress?.({ id, loaded: event.loaded, total: event.total });
+        }
+      };
       if (self.handlers.onProgress) {
-        this.addEventListener('progress', (event) => {
-          if (event.lengthComputable) {
-            self.handlers.onProgress!({
-              id: this._devinspectorId!,
-              loaded: event.loaded,
-              total: event.total,
-            });
-          }
-        });
+        // Track upload and download progress
+        if (this.upload) listen(this.upload, 'progress', onProgress);
+        listen(this, 'progress', onProgress);
       }
 
-      // Handle load event
-      this.addEventListener('load', function (this: ExtendedXMLHttpRequest) {
-        const duration = performance.now() - this._devinspectorStartTime!;
+      listen(this, 'load', () => {
+        const duration = performance.now() - startTime;
 
-        const responseHeaders = self.parseResponseHeaders(this.getAllResponseHeaders());
-        const responseBody = self.extractResponseBody(this);
+        const responseHeaders = self.parseResponseHeaders(xhr.getAllResponseHeaders());
+        const responseBody = self.extractResponseBody(xhr);
         const size = self.calculateSize(responseBody, responseHeaders);
 
         const response: NetworkResponse = {
-          id: this._devinspectorId!,
-          status: this.status,
-          statusText: this.statusText,
+          id,
+          status: xhr.status,
+          statusText: xhr.statusText,
           headers: responseHeaders,
           body: responseBody,
           size,
@@ -133,41 +150,23 @@ export class XHRInterceptor {
 
         self.handlers.onResponse?.(response);
       });
+      listen(this, 'error', () => fail('Network request failed'));
+      listen(this, 'timeout', () => fail(`Request timeout after ${xhr.timeout}ms`));
+      listen(this, 'abort', () => fail('Request aborted'));
+      listen(this, 'loadend', detach);
+      this._devinspectorCancel = cancel;
 
-      // Handle error event
-      this.addEventListener('error', function (this: ExtendedXMLHttpRequest) {
-        const error: NetworkError = {
-          id: this._devinspectorId!,
-          message: 'Network request failed',
-          timestamp: Date.now(),
-        };
-
-        self.handlers.onError?.(error);
-      });
-
-      // Handle timeout event
-      this.addEventListener('timeout', function (this: ExtendedXMLHttpRequest) {
-        const error: NetworkError = {
-          id: this._devinspectorId!,
-          message: `Request timeout after ${this.timeout}ms`,
-          timestamp: Date.now(),
-        };
-
-        self.handlers.onError?.(error);
-      });
-
-      // Handle abort event
-      this.addEventListener('abort', function (this: ExtendedXMLHttpRequest) {
-        const error: NetworkError = {
-          id: this._devinspectorId!,
-          message: 'Request aborted',
-          timestamp: Date.now(),
-        };
-
-        self.handlers.onError?.(error);
-      });
-
-      return self.originalSend.apply(this, [body] as any);
+      try {
+        return self.originalSend.apply(this, [body] as any);
+      } catch (error) {
+        // No request was started (e.g. a synchronous network error), unless its
+        // events were already dispatched and reported.
+        if (!ended) {
+          detach();
+          fail(error instanceof Error ? error.message : String(error));
+        }
+        throw error;
+      }
     };
 
     this.installed = {
@@ -181,10 +180,14 @@ export class XHRInterceptor {
     if (!this.installed) return;
     const proto = XMLHttpRequest.prototype;
     // Only restore methods that nobody has wrapped since we installed ours.
-    if (proto.open === this.installed.open) proto.open = this.originalOpen;
-    if (proto.send === this.installed.send) proto.send = this.originalSend;
-    if (proto.setRequestHeader === this.installed.setRequestHeader)
-      proto.setRequestHeader = this.originalSetRequestHeader;
+    restorePatch(proto, 'open', this.installed.open, this.originalOpen);
+    restorePatch(proto, 'send', this.installed.send, this.originalSend);
+    restorePatch(
+      proto,
+      'setRequestHeader',
+      this.installed.setRequestHeader,
+      this.originalSetRequestHeader
+    );
     this.installed = null;
   }
 

@@ -137,8 +137,8 @@ export class CircularStorage<T> {
       const entry = this.buffer[index];
       if (entry && !this.isExpired(entry, now)) {
         validEntries.push(entry);
-      } else if (entry && this.onEvict) {
-        this.onEvict(entry);
+      } else if (entry) {
+        this.onEvict?.(entry);
         removedCount++;
       }
     }

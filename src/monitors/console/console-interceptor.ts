@@ -1,3 +1,4 @@
+import { restorePatch } from '../../core/patches';
 import { generateId, getStackTrace, safeStringify } from '../../core/utils';
 
 export type ConsoleLevel =
@@ -94,9 +95,7 @@ export class ConsoleInterceptor {
   uninstall(): void {
     this.originalMethods.forEach((original, method) => {
       // Leave methods alone that someone else has wrapped since; ours pass through once uninstalled.
-      if ((console as any)[method] === this.wrappers.get(method)) {
-        (console as any)[method] = original;
-      }
+      restorePatch(console, method, this.wrappers.get(method), original);
     });
     this.originalMethods.clear();
     this.wrappers.clear();
