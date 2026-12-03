@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.2] - 2026-12-03
+
 ### Fixed
 - Legacy `OriginalDevInspector`: stopping the performance monitor (on `destroy()`) left its throttled `performance:data` emission scheduled, so a pending timer fired up to 100ms later and emitted once more after the monitor had stopped. `stop()` now drops the pending emission and its timer.
 
