@@ -66,7 +66,7 @@ export function throttle<T extends (...args: any[]) => any>(
   func: T,
   wait: number,
   options: { leading?: boolean; trailing?: boolean } = {}
-): (...args: Parameters<T>) => void {
+): ((...args: Parameters<T>) => void) & { cancel: () => void } {
   let timeout: ReturnType<typeof setTimeout> | null = null;
   let lastCallTime = 0;
   let lastThis: any;
@@ -84,7 +84,7 @@ export function throttle<T extends (...args: any[]) => any>(
     return result;
   };
 
-  return function throttled(this: any, ...args: Parameters<T>) {
+  const throttled = function (this: any, ...args: Parameters<T>) {
     const now = Date.now();
     const remaining = wait - (now - lastCallTime);
 
@@ -113,6 +113,17 @@ export function throttle<T extends (...args: any[]) => any>(
 
     return result;
   };
+
+  /** Drops a pending trailing call and its timer. */
+  throttled.cancel = () => {
+    if (timeout) {
+      clearTimeout(timeout);
+      timeout = null;
+    }
+    lastArgs = lastThis = null;
+  };
+
+  return throttled;
 }
 
 export function deepClone<T>(obj: T): T {

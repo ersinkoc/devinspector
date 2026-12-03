@@ -1,4 +1,4 @@
-import { formatBytes, generateId, createWorkerScript } from '../../src/core/utils';
+import { formatBytes, generateId, createWorkerScript, throttle } from '../../src/core/utils';
 
 describe('Utils', () => {
   describe('generateId', () => {
@@ -77,6 +77,24 @@ describe('Utils', () => {
 
       // Should convert non-Error to string
       expect(script).toContain('String(error)');
+    });
+  });
+
+  describe('throttle', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('cancel() drops the pending trailing call and its timer', () => {
+      const fn = vi.fn();
+      const throttled = throttle(fn, 100);
+
+      throttled(1);
+      throttled(2); // schedules the trailing call
+      throttled.cancel();
+      expect(vi.getTimerCount()).toBe(0);
+
+      vi.advanceTimersByTime(1000);
+      expect(fn.mock.calls).toEqual([[1]]);
     });
   });
 });

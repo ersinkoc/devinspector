@@ -21,6 +21,7 @@ export class PerformanceMonitor {
   private longTaskDetector: LongTaskDetector;
   private isActive: boolean = false;
   private performanceData: PerformanceData = { timestamp: Date.now() };
+  private cancelPendingEmit: () => void;
 
   constructor(inspector: DevInspector) {
     this.inspector = inspector;
@@ -32,7 +33,9 @@ export class PerformanceMonitor {
     this.longTaskDetector = new LongTaskDetector(this.handleLongTask.bind(this));
 
     // Throttle the performance data emission
-    this.emitPerformanceData = throttle(this.emitPerformanceData.bind(this), 100);
+    const throttledEmit = throttle(this.emitPerformanceData.bind(this), 100);
+    this.emitPerformanceData = throttledEmit;
+    this.cancelPendingEmit = throttledEmit.cancel;
   }
 
   start(): void {
@@ -56,6 +59,8 @@ export class PerformanceMonitor {
     this.memoryMonitor.stop();
     this.metricsCollector.stop();
     this.longTaskDetector.stop();
+    // A trailing emission still pending must not fire after stop()
+    this.cancelPendingEmit();
 
     this.isActive = false;
   }
