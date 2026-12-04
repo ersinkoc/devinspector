@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `OriginalDevInspector` and `SimpleDevInspector` (legacy exports): an option passed as `undefined` (forwarded unset) replaced its default. `enabled: undefined` turned the inspector off in development, `position: undefined` left `SimpleDevInspector`'s button unpositioned, and `undefined` entries in `hotkeys`, `features` or `networkFilters` of `OriginalDevInspector` dropped those defaults (e.g. the toggle hotkey). `undefined` options now keep their defaults, as in `DevInspector`.
+
 ## [1.5.2] - 2026-12-03
 
 ### Fixed

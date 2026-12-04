@@ -1,4 +1,4 @@
-import { defaultEnabled, hasDom } from './core/env';
+import { defaultEnabled, definedOnly, hasDom } from './core/env';
 
 // Static demo panel (no monitoring). Kept for backwards compatibility.
 export interface SimpleConfig {
@@ -28,7 +28,7 @@ export class SimpleDevInspector {
       enabled: defaultEnabled(),
       position: 'bottom-right',
       theme: 'dark',
-      ...config,
+      ...definedOnly(config),
     };
 
     if (this.config.enabled && hasDom()) {

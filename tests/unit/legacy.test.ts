@@ -820,3 +820,32 @@ describe('SimpleDevInspector', () => {
     expect(panel.style.display).toBe('none');
   });
 });
+
+describe('legacy inspectors: options passed as undefined keep their defaults', () => {
+  it('SimpleDevInspector still renders, positioned, with enabled/position undefined', () => {
+    const before = document.body.children.length;
+    const inspector = new SimpleDevInspector({ enabled: undefined, position: undefined });
+    expect(document.body.children.length).toBeGreaterThan(before);
+    expect((document.body.lastElementChild as HTMLElement).style.cssText).toContain('right: 20px');
+    inspector.destroy();
+  });
+
+  it('OriginalDevInspector keeps top-level and nested defaults', () => {
+    const inspector = new OriginalDevInspector({
+      enabled: false,
+      position: undefined,
+      theme: undefined,
+      hotkeys: { toggle: undefined },
+      features: { network: undefined, console: false },
+      networkFilters: { hideAssets: undefined },
+    });
+    const config = inspector.getConfig();
+    expect(config.position).toBe('bottom-right');
+    expect(config.theme).toBe('auto');
+    expect(config.hotkeys).toEqual({ toggle: 'ctrl+shift+d', minimize: 'ctrl+shift+m' });
+    expect(config.features.network).toBe(true);
+    expect(config.features.console).toBe(false);
+    expect(config.networkFilters.hideAssets).toBe(false);
+    inspector.destroy();
+  });
+});
