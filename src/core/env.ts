@@ -61,3 +61,12 @@ export function definedOnly<T extends object>(options: T | undefined): Partial<T
     Object.entries(options ?? {}).filter(([, value]) => value !== undefined)
   ) as Partial<T>;
 }
+
+/** Whether a callback returned a promise (an `async` function passes a `=> void` type). */
+export function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
+  return (
+    (typeof value === 'object' || typeof value === 'function') &&
+    value !== null &&
+    typeof (value as { then?: unknown }).then === 'function'
+  );
+}

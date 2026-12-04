@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- An `async` `onError` or `onPerformanceIssue` callback that rejected caused an unhandled promise rejection, which DevInspector itself captured as a new error and passed to `onError` again, so a failing async `onError` looped. The rejection is now reported once to the real console (`[DevInspector] A DevInspector callback threw:`), like a synchronous throw.
+- Event listeners (`inspector.on()` / `once()`, the exported `EventEmitter`): the rejection of an `async` listener was an unhandled promise rejection (and, for `error:uncaught`, fed back into the inspector in a loop); it is now handled like a synchronous throw. With `captureRejections: true`, an `'error'` listener that threw recursed into itself until the stack overflowed and the `RangeError` escaped `emit()`, and with no `'error'` listener the error was dropped silently; both are now logged with `console.error`. Listener errors are logged with a `[DevInspector]` prefix; in `DevInspector` they go to the real console and are no longer captured by the panel's console tab.
+
 ## [1.5.3] - 2026-12-04
 
 ### Fixed

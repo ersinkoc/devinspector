@@ -8,7 +8,13 @@
  */
 
 import type { DevInspectorConfig, InspectorPosition, PerformanceIssue } from './core/config';
-import { defaultEnabled, escapeHtml, hasDom, normalizeLimit as limit } from './core/env';
+import {
+  defaultEnabled,
+  escapeHtml,
+  hasDom,
+  isPromiseLike,
+  normalizeLimit as limit,
+} from './core/env';
 import { EventEmitter } from './core/event-emitter';
 import { restorePatch } from './core/patches';
 import { PluginSystem, type Plugin } from './core/plugin-system';
@@ -258,11 +264,25 @@ function requestMethod(input: unknown, init: unknown): string {
   return 'GET';
 }
 
+/** The inspector's emitter: listener errors go to the inspector's own report. */
+class InspectorEvents extends EventEmitter<DevInspectorEvents> {
+  constructor(private readonly report: (event: string, error: unknown) => void) {
+    super({ maxListeners: 100 });
+  }
+
+  protected override reportListenerError(event: keyof DevInspectorEvents, error: unknown): void {
+    this.report(String(event), error);
+  }
+}
+
 export class EnhancedDevInspector {
   private static instances: EnhancedDevInspector[] = [];
 
   private readonly config: ResolvedConfig;
-  private readonly events = new EventEmitter<DevInspectorEvents>({ maxListeners: 100 });
+  // Listener errors go to the unpatched console like callback errors (never captured again)
+  private readonly events: EventEmitter<DevInspectorEvents> = new InspectorEvents((event, error) =>
+    this.reportInternal(`Error in event listener for "${event}"`, error)
+  );
   private readonly pluginSystem: PluginSystem;
   private readonly active: boolean;
 
@@ -1049,11 +1069,19 @@ export class EnhancedDevInspector {
     });
   }
 
-  /** Calls a user callback; a throwing callback is reported but never breaks capture. */
+  /**
+   * Calls a user callback; a throwing callback (or the rejection of a promise it returns) is
+   * reported but never breaks capture.
+   */
   private callUser<T>(callback: ((value: T) => void) | undefined, value: T): void {
     if (!callback) return;
     try {
-      callback(value);
+      const result: unknown = callback(value);
+      if (isPromiseLike(result)) {
+        result.then(undefined, (error: unknown) =>
+          this.reportInternal('A DevInspector callback threw', error)
+        );
+      }
     } catch (error) {
       this.reportInternal('A DevInspector callback threw', error);
     }

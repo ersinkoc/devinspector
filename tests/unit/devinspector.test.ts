@@ -510,6 +510,43 @@ describe('DevInspector (default export)', () => {
       );
       expect(inspector.getEntries('console')).toHaveLength(0);
     });
+
+    it('reports a rejected async onError once instead of an unhandled rejection', async () => {
+      const report = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const error = new Error('async callback failed');
+      const onError = vi.fn(async () => {
+        throw error;
+      });
+      // eslint-disable-next-line @typescript-eslint/no-misused-promises -- an async callback, as users pass one
+      const inspector = make({ onError });
+      window.dispatchEvent(new ErrorEvent('error', { message: 'x' }));
+      await flush();
+      expect(onError).toHaveBeenCalledTimes(1);
+      expect(report.mock.calls).toEqual([['[DevInspector] A DevInspector callback threw:', error]]);
+      expect(inspector.getEntries('errors')).toHaveLength(1);
+      expect(inspector.getEntries('console')).toHaveLength(0);
+    });
+
+    it('reports errors from event listeners, async ones included, without capturing them', async () => {
+      const report = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const inspector = make();
+      const syncError = new Error('sync listener');
+      const asyncError = new Error('async listener');
+      inspector.on('inspector:show', () => {
+        throw syncError;
+      });
+      inspector.on('error:uncaught', async () => {
+        throw asyncError;
+      });
+      inspector.show();
+      window.dispatchEvent(new ErrorEvent('error', { message: 'x' }));
+      await flush();
+      expect(report.mock.calls).toEqual([
+        ['[DevInspector] Error in event listener for "inspector:show":', syncError],
+        ['[DevInspector] Error in event listener for "error:uncaught":', asyncError],
+      ]);
+      expect(inspector.getEntries('console')).toHaveLength(0);
+    });
   });
 
   describe('destroy()', () => {

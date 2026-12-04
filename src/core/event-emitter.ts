@@ -1,3 +1,5 @@
+import { isPromiseLike } from './env';
+
 export type EventListener<T = any> = (data: T) => void;
 export type EventUnsubscribe = () => void;
 
@@ -43,7 +45,8 @@ export class EventEmitter<Events extends Record<string, any> = Record<string, an
   once<K extends keyof Events>(event: K, listener: EventListener<Events[K]>): EventUnsubscribe {
     const wrappedListener = (data: Events[K]) => {
       unsubscribe();
-      listener(data);
+      // Returned so emit() can handle a promise an async listener returns
+      return listener(data);
     };
 
     const unsubscribe = this.on(event, wrappedListener);
@@ -62,18 +65,34 @@ export class EventEmitter<Events extends Record<string, any> = Record<string, an
     const data = args[0];
     listeners.forEach((listener) => {
       try {
-        listener(data);
-      } catch (error) {
-        if (this.captureRejections) {
-          // Use type assertion for recursive error emit
-          (this.emit as (event: string, data: unknown) => boolean)('error', error);
-        } else {
-          console.error(`Error in event listener for "${String(event)}":`, error);
+        const result: unknown = listener(data);
+        if (isPromiseLike(result)) {
+          // An async listener's rejection is handled like a synchronous throw
+          result.then(undefined, (error: unknown) => this.handleListenerError(event, error));
         }
+      } catch (error) {
+        this.handleListenerError(event, error);
       }
     });
 
     return true;
+  }
+
+  private handleListenerError(event: keyof Events, error: unknown): void {
+    // An 'error' listener that throws is reported, never fed back into 'error' (no recursion)
+    if (this.captureRejections && event !== 'error' && this.listenerCount('error') > 0) {
+      (this.emit as (event: string, data: unknown) => boolean)('error', error);
+    } else {
+      this.reportListenerError(event, error);
+    }
+  }
+
+  /**
+   * Reports an error thrown (or a rejection returned) by a listener that is not forwarded to
+   * 'error'. Logs it with console.error; subclasses may route it elsewhere.
+   */
+  protected reportListenerError(event: keyof Events, error: unknown): void {
+    console.error(`[DevInspector] Error in event listener for "${String(event)}":`, error);
   }
 
   off<K extends keyof Events>(event: K, listener?: EventListener<Events[K]>): void {

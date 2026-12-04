@@ -81,6 +81,85 @@ describe('EventEmitter', () => {
       expect(consoleError).toHaveBeenCalled();
       consoleError.mockRestore();
     });
+
+    it('reports the rejection of an async listener (on and once)', async () => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const error = new Error('async listener');
+      const onceError = new Error('async once listener');
+      emitter.on('test', async () => {
+        throw error;
+      });
+      emitter.once('data', async () => {
+        throw onceError;
+      });
+
+      emitter.emit('test', 'hello');
+      emitter.emit('data', { value: 1 });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(consoleError.mock.calls).toEqual([
+        ['[DevInspector] Error in event listener for "test":', error],
+        ['[DevInspector] Error in event listener for "data":', onceError],
+      ]);
+      consoleError.mockRestore();
+    });
+
+    it('captureRejections forwards sync and async listener errors to "error"', async () => {
+      const capturing = new EventEmitter<{ test: string; error: unknown }>({
+        captureRejections: true,
+      });
+      const received: unknown[] = [];
+      const sync = new Error('sync');
+      const async = new Error('async');
+      capturing.on('error', (error) => received.push(error));
+      capturing.on('test', () => {
+        throw sync;
+      });
+      capturing.on('test', async () => {
+        throw async;
+      });
+
+      capturing.emit('test', 'x');
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(received).toEqual([sync, async]);
+    });
+
+    it('captureRejections never feeds an "error" listener failure back into "error"', () => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const capturing = new EventEmitter<{ test: string; error: unknown }>({
+        captureRejections: true,
+      });
+      const errorListener = vi.fn(() => {
+        throw new Error('error listener failed');
+      });
+      capturing.on('error', errorListener);
+      capturing.on('test', () => {
+        throw new Error('test listener failed');
+      });
+
+      expect(capturing.emit('test', 'x')).toBe(true);
+      expect(errorListener).toHaveBeenCalledTimes(1);
+      expect(consoleError).toHaveBeenCalledTimes(1);
+      consoleError.mockRestore();
+    });
+
+    it('captureRejections without an "error" listener still reports the error', () => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const capturing = new EventEmitter<{ test: string }>({ captureRejections: true });
+      const error = new Error('nobody listens to error');
+      capturing.on('test', () => {
+        throw error;
+      });
+
+      capturing.emit('test', 'x');
+
+      expect(consoleError).toHaveBeenCalledWith(
+        '[DevInspector] Error in event listener for "test":',
+        error
+      );
+      consoleError.mockRestore();
+    });
   });
 
   describe('off', () => {

@@ -202,6 +202,11 @@ Events: `network:request`, `network:response`, `network:error`, `console:log`,
 `inspector:destroy` and the `plugin:*` events. Logging from inside a `console:log`
 listener is passed to the real console but not captured again (no recursion).
 
+Errors thrown by your callbacks and listeners (`onError`, `onPerformanceIssue`, event
+listeners, including the rejected promise of an `async` one) never break capture or
+`destroy()`: they are logged to the real console as `[DevInspector] …` and not captured by
+the panel. `use()` rejects when a plugin's `install()` fails.
+
 ## 🔌 Plugins
 
 ### Using Plugins
